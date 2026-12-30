@@ -27,6 +27,7 @@ describe("creditPendingView", () => {
   beforeAll(async () => {
     process.env.ADSGRAM_REWARD_BLOCK_ID = "68801";
     process.env.ADSGRAM_INT_BLOCK_ID = "68805";
+    process.env.ADSGRAM_GATE_BLOCK_ID = "int-68899";
     const client = new PGlite();
     const db = drizzle(client, { schema });
     await migrate(db, { migrationsFolder: "./drizzle/migrations" });
@@ -90,9 +91,25 @@ describe("creditPendingView", () => {
     expect(status.balance).toBe(MESOBE_PER_AD * 2);
     expect(status.offers.reward.reward).toBe(MESOBE_PER_AD);
     expect(status.offers.int.reward).toBe(MESOBE_PER_AD);
+    expect(status.actionGateBlockId).toBe("int-68899");
+    expect(status.offers.int.blockId).toBe("68805");
     expect(status.rate.etbPerMesobe).toBe(ETB_PER_MESOBE);
     expect(status.balance * status.rate.etbPerMesobe).toBeCloseTo(1.5, 10);
     expect(AD_USER_SHARE_ETB).toBeCloseTo(MESOBE_PER_AD * ETB_PER_MESOBE, 10);
+  });
+
+  it("does not expose a gate placement that collides with a reward block", async () => {
+    const previousGateId = process.env.ADSGRAM_GATE_BLOCK_ID;
+    process.env.ADSGRAM_GATE_BLOCK_ID = "int-68805";
+    try {
+      expect((await getStatus("818181")).actionGateBlockId).toBe("");
+    } finally {
+      if (previousGateId === undefined) {
+        delete process.env.ADSGRAM_GATE_BLOCK_ID;
+      } else {
+        process.env.ADSGRAM_GATE_BLOCK_ID = previousGateId;
+      }
+    }
   });
 
   it("does not credit without a pending session", async () => {

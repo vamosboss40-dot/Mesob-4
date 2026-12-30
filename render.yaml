@@ -34,5 +34,7 @@ services:
         sync: false
       - key: ADSGRAM_TASK_BLOCK_ID
         sync: false
+      - key: ADSGRAM_GATE_BLOCK_ID
+        sync: false
       - key: ADSGRAM_DEBUG
         value: "false"

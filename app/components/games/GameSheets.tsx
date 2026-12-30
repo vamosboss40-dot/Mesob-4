@@ -1,7 +1,9 @@
 import { IconGift, IconX } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { showActionGate } from "@/lib/adsgram";
+import { useMesobeStatus } from "@/lib/mesobe";
 import { walletApi } from "@/lib/wallet";
 
 import { REFERRAL_QUALIFY_ADS } from "../../../shared/economics";
@@ -36,8 +38,10 @@ function sleep(ms: number) {
 export function SpinSheet({ open, onClose, notify }: SheetProps) {
   const queryClient = useQueryClient();
   const games = useGamesStatus().data;
+  const status = useMesobeStatus().data;
   const [angle, setAngle] = useState(0);
   const [spinning, setSpinning] = useState(false);
+  const spinLocked = useRef(false);
 
   if (!open) return null;
 
@@ -47,9 +51,15 @@ export function SpinSheet({ open, onClose, notify }: SheetProps) {
   }
 
   async function spinWheel() {
-    if (spinning || !spin || spin.spinsAvailable <= 0) return;
+    if (spinLocked.current || !spin || spin.spinsAvailable <= 0) return;
+    spinLocked.current = true;
     setSpinning(true);
     try {
+      if (status?.adProviders.adsgram && status.actionGateBlockId) {
+        await showActionGate(status.actionGateBlockId, status.debug);
+      } else {
+        notify("Ad gate is unavailable; continuing with your spin.");
+      }
       const result = await walletApi<{ credited: number }>("games/spin", {
         method: "POST",
       });
@@ -60,6 +70,7 @@ export function SpinSheet({ open, onClose, notify }: SheetProps) {
     } catch (failure) {
       notify((failure as Error).message);
     } finally {
+      spinLocked.current = false;
       setSpinning(false);
     }
   }

@@ -14,9 +14,9 @@ import {
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
 
 import { AdminNavLink } from "@/components/AdminNavLink";
+import { AdsgramGateLink } from "@/components/AdsgramGateLink";
 import { ChannelCampaigns } from "@/components/earn/ChannelCampaigns";
 import { SocialCampaignCard } from "@/components/earn/SocialCampaignCard";
 import { socialApi, type SocialCampaign } from "@/lib/social";
@@ -167,29 +167,29 @@ export default function TasksRoute() {
         </div>
 
         <nav className="bottom-nav" aria-label="Main navigation">
-          <Link
+          <AdsgramGateLink
             to="/"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            onNavigate={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           >
             <IconHome size={23} stroke={1.8} />
             <span>Home</span>
-          </Link>
-          <Link to="/tasks" className="selected" aria-current="page">
+          </AdsgramGateLink>
+          <AdsgramGateLink to="/tasks" className="selected" current>
             <IconListCheck size={23} stroke={1.8} />
             <span>Tasks</span>
-          </Link>
-          <Link to="/earn">
+          </AdsgramGateLink>
+          <AdsgramGateLink to="/earn">
             <IconPlayerPlay size={23} stroke={1.8} />
             <span>Earn</span>
-          </Link>
-          <Link to="/refer">
+          </AdsgramGateLink>
+          <AdsgramGateLink to="/refer">
             <IconUsers size={23} stroke={1.8} />
             <span>Refer</span>
-          </Link>
-          <Link to="/profile">
+          </AdsgramGateLink>
+          <AdsgramGateLink to="/profile">
             <IconUser size={23} stroke={1.8} />
             <span>Profile</span>
-          </Link>
+          </AdsgramGateLink>
           <AdminNavLink />
         </nav>
       </div>

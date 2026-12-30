@@ -826,6 +826,53 @@
   box-shadow: 0 0 25px #8de83e66;
   font-weight: 700;
 }
+.ad-gate-backdrop {
+  position: fixed;
+  z-index: 3000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #020903e8;
+}
+.ad-gate-dialog {
+  width: min(100%, 360px);
+  padding: 20px;
+  border: 1px solid #315d31;
+  border-radius: 18px;
+  background: #0a1b0d;
+  box-shadow: 0 20px 70px #000b;
+}
+.ad-gate-dialog h2 {
+  margin: 0;
+  color: #eef8e7;
+  font-size: 18px;
+}
+.ad-gate-dialog p {
+  margin: 9px 0 16px;
+  color: #a8bba1;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ad-gate-dialog button {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.ad-gate-retry {
+  color: #17300c;
+  background: linear-gradient(110deg, #bcf451, #69d733);
+}
+.ad-gate-continue {
+  margin-top: 8px;
+  border: 1px solid #315d31;
+  color: #b4c7ae;
+  background: #102615;
+}
 .toast {
   position: fixed;
   z-index: 10;

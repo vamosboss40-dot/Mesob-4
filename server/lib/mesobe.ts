@@ -50,13 +50,25 @@ const RULES: Record<
 export const AD_TYPES = Object.keys(RULES) as AdType[];
 
 export function adsgramConfig() {
+  const blockIds = {
+    reward: process.env.ADSGRAM_REWARD_BLOCK_ID?.trim() ?? "", // config-ok: deploy setting
+    int: process.env.ADSGRAM_INT_BLOCK_ID?.trim() ?? "", // config-ok: deploy setting
+    task: process.env.ADSGRAM_TASK_BLOCK_ID?.trim() ?? "", // config-ok: deploy setting
+    spin: process.env.ADSGRAM_SPIN_BLOCK_ID?.trim() ?? "", // config-ok: deploy setting
+  };
+  const configuredGateId = process.env.ADSGRAM_GATE_BLOCK_ID?.trim() ?? ""; // config-ok: non-rewarding placement
+  const normalizeBlockId = (blockId: string) =>
+    blockId.replace(/^(?:int-|task-)/, "");
+  const actionGateBlockId = Object.values(blockIds).some(
+    (blockId) =>
+      normalizeBlockId(blockId) === normalizeBlockId(configuredGateId),
+  )
+    ? ""
+    : configuredGateId;
+
   return {
-    blockIds: {
-      reward: process.env.ADSGRAM_REWARD_BLOCK_ID?.trim() ?? "", // config-ok: deploy setting
-      int: process.env.ADSGRAM_INT_BLOCK_ID?.trim() ?? "", // config-ok: deploy setting
-      task: process.env.ADSGRAM_TASK_BLOCK_ID?.trim() ?? "", // config-ok: deploy setting
-      spin: process.env.ADSGRAM_SPIN_BLOCK_ID?.trim() ?? "", // config-ok: deploy setting
-    },
+    blockIds,
+    actionGateBlockId,
     debug: process.env.ADSGRAM_DEBUG === "true", // config-ok: deploy setting
   };
 }
@@ -160,7 +172,7 @@ export async function getStatus(
   sessionId?: string,
 ): Promise<MesobeStatus> {
   const now = Date.now();
-  const { blockIds, debug } = adsgramConfig();
+  const { blockIds, debug, actionGateBlockId } = adsgramConfig();
   const adProviders = await getAdProviderSettings();
   const wallet = await getWallet(telegramId);
   const [watched] = await getDb()
@@ -208,6 +220,7 @@ export async function getStatus(
     serverNow: now,
     nextTaskAvailableAt: wallet.nextTaskAvailableAt,
     offers,
+    actionGateBlockId,
     rate: { etbPerMesobe: ETB_PER_MESOBE },
     sessionStatus,
   };

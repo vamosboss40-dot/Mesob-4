@@ -48,3 +48,15 @@ export async function showAd(blockId: string, debug: boolean) {
   }
   await controller.show();
 }
+
+let actionGateShowing = false;
+
+export async function showActionGate(blockId: string, debug: boolean) {
+  if (actionGateShowing) throw new Error("An ad is already open.");
+  actionGateShowing = true;
+  try {
+    await showAd(blockId, debug);
+  } finally {
+    actionGateShowing = false;
+  }
+}

@@ -12,9 +12,9 @@ import {
 } from "@tabler/icons-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Link } from "react-router";
 
 import { AdminNavLink } from "@/components/AdminNavLink";
+import { AdsgramGateLink } from "@/components/AdsgramGateLink";
 import { AdsgramTaskCard } from "@/components/earn/AdsgramTaskCard";
 import { showAd } from "@/lib/adsgram";
 import { mesobeApi, useMesobeStatus } from "@/lib/mesobe";
@@ -710,26 +710,26 @@ export default function EarnRoute() {
         </div>
 
         <nav className="bottom-nav" aria-label="Main navigation">
-          <Link to="/">
+          <AdsgramGateLink to="/">
             <IconHome size={23} stroke={1.8} />
             <span>Home</span>
-          </Link>
-          <Link to="/tasks">
+          </AdsgramGateLink>
+          <AdsgramGateLink to="/tasks">
             <IconListCheck size={23} stroke={1.8} />
             <span>Tasks</span>
-          </Link>
-          <Link to="/earn" className="selected" aria-current="page">
+          </AdsgramGateLink>
+          <AdsgramGateLink to="/earn" className="selected" current>
             <IconPlayerPlay size={23} stroke={1.8} />
             <span>Earn</span>
-          </Link>
-          <Link to="/refer">
+          </AdsgramGateLink>
+          <AdsgramGateLink to="/refer">
             <IconUsers size={23} stroke={1.8} />
             <span>Refer</span>
-          </Link>
-          <Link to="/profile">
+          </AdsgramGateLink>
+          <AdsgramGateLink to="/profile">
             <IconUser size={23} stroke={1.8} />
             <span>Profile</span>
-          </Link>
+          </AdsgramGateLink>
           <AdminNavLink />
         </nav>
       </div>

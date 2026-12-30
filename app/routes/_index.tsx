@@ -16,17 +16,18 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { AdminNavLink } from "@/components/AdminNavLink";
+import { AdsgramGateLink } from "@/components/AdsgramGateLink";
 import {
   BoxSheet,
   SpinSheet,
   useGamesStatus,
 } from "@/components/games/GameSheets";
 import { WalletSheet } from "@/components/wallet/WalletSheet";
-import { showAd } from "@/lib/adsgram";
+import { showActionGate } from "@/lib/adsgram";
 import { formatEtb, useMesobeStatus } from "@/lib/mesobe";
 import { walletApi } from "@/lib/wallet";
 
@@ -51,6 +52,7 @@ export default function HomeRoute() {
   const [softLight, setSoftLight] = useState(false);
   const [walletTab, setWalletTab] = useState<"swap" | "withdraw" | null>(null);
   const [gameSheet, setGameSheet] = useState<"spin" | "box" | null>(null);
+  const bonusClaimLocked = useRef(false);
   const games = useGamesStatus().data;
 
   const queryClient = useQueryClient();
@@ -79,11 +81,10 @@ export default function HomeRoute() {
   const claimBonus = useMutation({
     mutationFn: async () => {
       if (!dailyBonus.data?.adWatchedToday) {
-        const offer = status?.offers.reward;
-        if (!status?.adProviders.adsgram || !offer?.blockId) {
+        if (!status?.adProviders.adsgram || !status.actionGateBlockId) {
           throw new Error("Daily bonus ads are not available right now.");
         }
-        await showAd(offer.blockId, status.debug);
+        await showActionGate(status.actionGateBlockId, status.debug);
         await walletApi("wallet/daily-bonus-ad", { method: "POST" });
       }
       return walletApi<{ credited: number }>("wallet/daily-bonus", {
@@ -98,6 +99,9 @@ export default function HomeRoute() {
     onError: (error: Error) => {
       setMessage(error.message);
       void queryClient.invalidateQueries({ queryKey: ["daily-bonus"] });
+    },
+    onSettled: () => {
+      bonusClaimLocked.current = false;
     },
   });
   const balance = status?.balance;
@@ -284,10 +288,13 @@ export default function HomeRoute() {
                 dailyBonus.data.claimedToday ||
                 claimBonus.isPending ||
                 (!dailyBonus.data.adWatchedToday &&
-                  (!status?.adProviders.adsgram ||
-                    !status.offers.reward.blockId))
+                  (!status?.adProviders.adsgram || !status.actionGateBlockId))
               }
-              onClick={() => claimBonus.mutate()}
+              onClick={() => {
+                if (bonusClaimLocked.current) return;
+                bonusClaimLocked.current = true;
+                claimBonus.mutate();
+              }}
             >
               {dailyBonus.data?.claimedToday
                 ? "Claimed today"
@@ -310,7 +317,7 @@ export default function HomeRoute() {
             label === "Earn" ||
             label === "Refer" ||
             label === "Profile" ? (
-              <Link
+              <AdsgramGateLink
                 key={label}
                 to={
                   label === "Home"
@@ -324,15 +331,15 @@ export default function HomeRoute() {
                           : "/profile"
                 }
                 className={label === "Home" ? "selected" : ""}
-                aria-current={label === "Home" ? "page" : undefined}
-                onClick={() =>
+                current={label === "Home"}
+                onNavigate={() =>
                   label === "Home" &&
                   window.scrollTo({ top: 0, behavior: "smooth" })
                 }
               >
                 <Icon size={23} stroke={1.8} />
                 <span>{label}</span>
-              </Link>
+              </AdsgramGateLink>
             ) : (
               <button key={label} onClick={() => comingSoon(label)}>
                 <Icon size={23} stroke={1.8} />
