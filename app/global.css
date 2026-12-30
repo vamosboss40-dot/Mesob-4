@@ -3162,10 +3162,25 @@
   font-weight: 820;
   letter-spacing: -0.045em;
 }
-.admin-overview-grid {
+.admin-overview-grid,
+.admin-metrics-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+}
+.admin-metrics-grid {
+  margin-bottom: 14px;
+}
+.admin-metric-card {
+  cursor: default;
+}
+.admin-metric-card:hover {
+  transform: none;
+  border-color: #254226;
+  background: linear-gradient(140deg, #0c260f, #06180b 80%);
+}
+.admin-metric-card .admin-overview-copy {
+  padding-right: 4px;
 }
 .admin-overview-card {
   position: relative;
@@ -3764,7 +3779,8 @@
   .admin-page-heading {
     margin-bottom: 19px;
   }
-  .admin-overview-grid {
+  .admin-overview-grid,
+  .admin-metrics-grid {
     grid-template-columns: 1fr;
     gap: 9px;
   }

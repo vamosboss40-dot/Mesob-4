@@ -2,7 +2,9 @@ import {
   IconArrowUpRight,
   IconCoin,
   IconCreditCardPay,
+  IconListCheck,
   IconTicket,
+  IconUsers,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -23,6 +25,15 @@ export function meta() {
 
 export default function AdminIndexRoute() {
   const access = useAdminAccess();
+  const overview = useQuery({
+    queryKey: ["admin-overview-stats"],
+    queryFn: () =>
+      walletApi<{ totalUsers: number; completedTasks: number }>(
+        "admin/overview",
+      ),
+    retry: false,
+    enabled: access.data?.isAdmin === true,
+  });
   const deposits = useQuery({
     queryKey: ["admin-overview-deposits"],
     queryFn: () =>
@@ -44,6 +55,45 @@ export default function AdminIndexRoute() {
 
   return (
     <AdminShell title="Operations overview">
+      <div className="admin-metrics-grid" aria-label="Platform totals">
+        <article className="admin-overview-card admin-metric-card">
+          <span className="admin-overview-icon">
+            <IconUsers size={22} />
+          </span>
+          <span className="admin-overview-copy">
+            <strong>Total users</strong>
+            <span>Unique Telegram users and wallet accounts</span>
+          </span>
+          <span className="admin-overview-count">
+            {overview.isPending
+              ? "—"
+              : overview.isError
+                ? "!"
+                : overview.data.totalUsers.toLocaleString()}
+          </span>
+        </article>
+        <article className="admin-overview-card admin-metric-card">
+          <span className="admin-overview-icon gold">
+            <IconListCheck size={22} />
+          </span>
+          <span className="admin-overview-copy">
+            <strong>Completed tasks</strong>
+            <span>Social task claims completed</span>
+          </span>
+          <span className="admin-overview-count">
+            {overview.isPending
+              ? "—"
+              : overview.isError
+                ? "!"
+                : overview.data.completedTasks.toLocaleString()}
+          </span>
+        </article>
+      </div>
+      {overview.isError && (
+        <p className="admin-overview-error" role="status">
+          Platform totals could not be loaded. Try opening the page again.
+        </p>
+      )}
       <div className="admin-overview-grid">
         <Link className="admin-overview-card" to="/admin/deposits">
           <span className="admin-overview-icon">
