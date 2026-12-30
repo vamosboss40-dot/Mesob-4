@@ -1,6 +1,7 @@
 import {
   IconArrowLeft,
   IconCoin,
+  IconMessage,
   IconCreditCardPay,
   IconShieldCheck,
   IconTicket,
@@ -25,6 +26,7 @@ const links = [
   { to: "/admin/deposits", label: "Deposits", icon: IconCoin },
   { to: "/admin/withdrawals", label: "Withdrawals", icon: IconCreditCardPay },
   { to: "/admin/redeem-codes", label: "Redeem codes", icon: IconTicket },
+  { to: "/admin/broadcasts", label: "Broadcasts", icon: IconMessage },
 ];
 
 export function AdminShell({

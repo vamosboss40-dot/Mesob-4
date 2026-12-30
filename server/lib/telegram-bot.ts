@@ -1,6 +1,20 @@
-export class TelegramApiError extends Error {}
+type BotResponse<T> = {
+  ok: boolean;
+  result?: T;
+  description?: string;
+  error_code?: number;
+  parameters?: { retry_after?: number };
+};
 
-type BotResponse<T> = { ok: boolean; result?: T; description?: string };
+export class TelegramApiError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+    readonly retryAfterSec?: number,
+  ) {
+    super(message);
+  }
+}
 
 async function callBot<T>(method: string, params: Record<string, unknown>) {
   const token = process.env.TELEGRAM_BOT_TOKEN; // config-ok: deploy secret
@@ -20,6 +34,8 @@ async function callBot<T>(method: string, params: Record<string, unknown>) {
   if (!response.ok || !data?.ok || data.result === undefined) {
     throw new TelegramApiError(
       `${method} failed: ${data?.description ?? response.status}`,
+      data?.error_code ?? response.status,
+      data?.parameters?.retry_after,
     );
   }
   return data.result;
@@ -34,6 +50,25 @@ export type TelegramChat = {
 
 export function getChat(chatId: string) {
   return callBot<TelegramChat>("getChat", { chat_id: chatId });
+}
+
+export async function sendBroadcastText(chatId: string, text: string) {
+  return callBot<{ message_id: number }>("sendMessage", {
+    chat_id: chatId,
+    text,
+  });
+}
+
+export async function sendBroadcastPhoto(
+  chatId: string,
+  photoUrl: string,
+  caption: string,
+) {
+  return callBot<{ message_id: number }>("sendPhoto", {
+    chat_id: chatId,
+    photo: photoUrl,
+    caption,
+  });
 }
 
 export async function getChatMemberStatus(chatId: string, userId: string) {

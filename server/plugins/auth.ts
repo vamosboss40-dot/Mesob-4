@@ -15,5 +15,16 @@ export default createAuthPlugin({
     "/api/social",
     "/api/admin",
   ],
-  workspaceAppPublicPaths: ["/", "/tasks", "/earn", "/refer", "/profile", "/admin", "/admin/deposits", "/admin/withdrawals", "/admin/redeem-codes"],
+  workspaceAppPublicPaths: [
+    "/",
+    "/tasks",
+    "/earn",
+    "/refer",
+    "/profile",
+    "/admin",
+    "/admin/deposits",
+    "/admin/withdrawals",
+    "/admin/redeem-codes",
+    "/admin/broadcasts",
+  ],
 });

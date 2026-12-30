@@ -91,7 +91,18 @@ function DbSyncSetup() {
 }
 
 // Keep in sync with workspaceAppPublicPaths in server/plugins/auth.ts.
-const PUBLIC_PATHS = ["/", "/tasks", "/earn", "/refer", "/profile", "/admin", "/admin/deposits", "/admin/withdrawals", "/admin/redeem-codes"];
+const PUBLIC_PATHS = [
+  "/",
+  "/tasks",
+  "/earn",
+  "/refer",
+  "/profile",
+  "/admin",
+  "/admin/deposits",
+  "/admin/withdrawals",
+  "/admin/redeem-codes",
+  "/admin/broadcasts",
+];
 
 export default function Root() {
   const isPublicPath = PUBLIC_PATHS.includes(useLocation().pathname);
@@ -99,7 +110,9 @@ export default function Root() {
   useEffect(initTelegramMiniApp, []);
   return (
     <AppToolkitProvider>
-      <AppProviders queryClient={queryClient} i18n={{ catalog: i18nCatalog }}
+      <AppProviders
+        queryClient={queryClient}
+        i18n={{ catalog: i18nCatalog }}
         isPublicPath={isPublicPath}
       >
         {!isPublicPath && <DbSyncSetup />}
