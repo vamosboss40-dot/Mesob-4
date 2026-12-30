@@ -499,7 +499,7 @@
 .camp-submit:disabled { filter: grayscale(.4); opacity: .7; cursor: default; }
 
 .join-gate-backdrop { position: fixed !important; inset: 0 !important; z-index: 1000 !important; background: #000b07cc; }
-.join-gate-overlay { position: fixed !important; inset: 0 !important; z-index: 1001 !important; width: 100vw; height: 100vh; height: 100dvh; max-width: none !important; max-height: none !important; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; transform: none !important; background: transparent; }
+.join-gate-overlay { position: fixed !important; inset: 0 !important; top: 0 !important; left: 0 !important; z-index: 1001 !important; width: 100vw; height: 100vh; height: 100dvh; max-width: none !important; max-height: none !important; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; transform: none !important; translate: none !important; background: transparent; }
 .join-gate-panel { width: 100%; max-width: 448px; max-height: 85vh; max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 24px 20px; border: 1px solid #1f4a26; border-radius: 22px; background: radial-gradient(120% 90% at 100% 0%, #1d4a22 0%, #0c1f10 60%); box-shadow: 0 14px 34px #00000055; overflow-wrap: anywhere; }
 .join-gate-panel h2 { margin: 0; color: #f0f5ec; font-size: 22px; text-align: center; overflow-wrap: anywhere; }
 .join-gate-panel p { margin: 0; color: #a9bca5; font-size: 14px; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
