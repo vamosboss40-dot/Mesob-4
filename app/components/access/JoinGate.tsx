@@ -1,18 +1,28 @@
 import { appPath } from "@agent-native/core/client/api-path";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconLock } from "@tabler/icons-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
-import { Dialog, DialogDescription, DialogPopup, DialogTitle } from "@/components/ui/base-ui";
+import {
+  Dialog,
+  DialogDescription,
+  DialogPopup,
+  DialogTitle,
+} from "@/components/ui/base-ui";
 import { getTelegramInitData } from "@/lib/telegram";
 
 interface AccessStatus {
   required: boolean;
   verified: boolean;
+  authRequired?: boolean;
+  error?: string;
   channels: { username: string; url: string }[];
 }
 
-async function accessApi<T>(path: "status" | "verify", method: "GET" | "POST"): Promise<T> {
+async function accessApi<T>(
+  path: "status" | "verify",
+  method: "GET" | "POST",
+): Promise<T> {
   const response = await fetch(appPath(`/api/access/${path}`), {
     method,
     headers: { "x-telegram-init-data": getTelegramInitData() },
@@ -36,7 +46,8 @@ export function JoinGate({ children }: { children: ReactNode }) {
   });
 
   const verify = useMutation({
-    mutationFn: () => accessApi<{ verified: boolean; missing: string[] }>("verify", "POST"),
+    mutationFn: () =>
+      accessApi<{ verified: boolean; missing: string[] }>("verify", "POST"),
     onSuccess: (result) => {
       setMissing(result.missing);
       if (result.verified) {
@@ -53,7 +64,8 @@ export function JoinGate({ children }: { children: ReactNode }) {
 
   if (status.isPending) return null;
 
-  const open = status.isError || (!!status.data?.required && !status.data.verified);
+  const open =
+    status.isError || (!!status.data?.required && !status.data.verified);
   return (
     <>
       {children}
@@ -71,8 +83,8 @@ export function JoinGate({ children }: { children: ReactNode }) {
             {status.isError ? (
               <>
                 <DialogDescription>
-                  We couldn’t verify your channel membership. Check your Telegram
-                  connection and try again.
+                  We couldn’t verify your channel membership. Check your
+                  Telegram connection and try again.
                 </DialogDescription>
                 <p className="join-gate-error" role="alert">
                   {status.error.message}
@@ -92,6 +104,16 @@ export function JoinGate({ children }: { children: ReactNode }) {
                   Join each required channel, then verify your membership to
                   unlock Mesobe Earn.
                 </DialogDescription>
+                {status.data?.authRequired && (
+                  <p className="join-gate-message" role="status">
+                    Open Mesobe Earn from Telegram to verify your membership.
+                  </p>
+                )}
+                {status.data?.error && (
+                  <p className="join-gate-error" role="alert">
+                    {status.data.error}
+                  </p>
+                )}
                 <ul className="join-gate-list">
                   {status.data?.channels.map((channel) => (
                     <li key={channel.username}>
