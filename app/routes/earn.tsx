@@ -10,7 +10,8 @@ import {
   IconUsers,
   IconX,
 } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router";
 
 import { AdminNavLink } from "@/components/AdminNavLink";
@@ -204,7 +205,7 @@ export default function EarnRoute() {
   async function showTadsAd() {
     if (!tadsController || tadsShowing) return;
     tadsRewardShown.current = false;
-    setTadsShowing(true);
+    flushSync(() => setTadsShowing(true));
     setTadsMessage("Opening fullscreen rewarded ad…");
     tadsLog("showAd requested by user");
     try {
@@ -229,6 +230,18 @@ export default function EarnRoute() {
       setTadsShowing(false);
     }
   }
+
+  useLayoutEffect(() => {
+    if (!tadsShowing) return;
+    const bodyOverflow = document.body.style.overflow;
+    const rootOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = bodyOverflow;
+      document.documentElement.style.overflow = rootOverflow;
+    };
+  }, [tadsShowing]);
 
   useEffect(() => {
     if (!hasTimer) return;
@@ -587,6 +600,9 @@ export default function EarnRoute() {
             <IconX size={17} />
           </button>
         </div>
+      )}
+      {tadsShowing && (
+        <div className="tads-fullscreen-backdrop" aria-hidden="true" />
       )}
     </main>
   );

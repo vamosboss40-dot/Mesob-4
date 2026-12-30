@@ -2120,6 +2120,13 @@
 .tads-panel {
   min-height: 100px;
 }
+.tads-fullscreen-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: #061109;
+  pointer-events: auto;
+}
 .tads-widget-container {
   min-height: 100px;
 }
