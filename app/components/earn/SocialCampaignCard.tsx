@@ -1,7 +1,9 @@
 import {
+  IconBrandTelegram,
   IconCircleCheck,
   IconCoin,
   IconDotsVertical,
+  IconRobot,
 } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -34,6 +36,7 @@ export function SocialCampaignCard({ campaign, onMessage }: Props) {
     useState<(typeof REPORT_REASONS)[number]["value"]>("spam");
   const [openedAt, setOpenedAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [joined, setJoined] = useState(false);
   const [verified, setVerified] = useState(false);
   const [claimedLocally, setClaimedLocally] = useState(false);
   const link = channelLink(campaign);
@@ -104,36 +107,55 @@ export function SocialCampaignCard({ campaign, onMessage }: Props) {
   });
 
   return (
-    <article className="task-card social-task-card">
+    <article className="social-task-card">
+      <span className="social-task-avatar" aria-hidden="true">
+        {campaign.kind === "bot" ? (
+          <IconRobot size={23} stroke={1.8} />
+        ) : (
+          <IconBrandTelegram size={23} stroke={1.8} />
+        )}
+      </span>
       <div className="social-task-copy">
         <h4 title={campaign.chatTitle}>{campaign.chatTitle}</h4>
-        <span className="task-reward">
-          <IconCoin size={15} /> +{campaign.rewardPerJoin}
-        </span>
+        <div className="social-task-meta">
+          <span className="social-task-reward">
+            <IconCoin size={14} /> +{campaign.rewardPerJoin} MESOBE
+          </span>
+          {campaign.targetJoins > campaign.completedCount && (
+            <span className="social-task-spots">
+              {campaign.targetJoins - campaign.completedCount} left
+            </span>
+          )}
+        </div>
       </div>
       {claimed ? (
-        <span className="social-task-claimed" role="status">
-          <IconCircleCheck size={20} /> Claimed
-        </span>
+        <button
+          className="social-task-button social-task-done"
+          type="button"
+          disabled
+        >
+          <IconCircleCheck size={15} /> Done
+        </button>
       ) : (
         <div className="social-task-actions">
-          {link && (
+          {!joined && !verified && link ? (
             <a
               className="social-task-button social-task-join"
               href={link}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => {
-                if (campaign.kind !== "bot") return;
-                setVerified(false);
-                setNow(Date.now());
-                setOpenedAt(Date.now());
+                setJoined(true);
+                if (campaign.kind === "bot") {
+                  setVerified(false);
+                  setNow(Date.now());
+                  setOpenedAt(Date.now());
+                }
               }}
             >
               {campaign.kind === "bot" ? "Open" : "Join"}
             </a>
-          )}
-          {verified ? (
+          ) : verified ? (
             <button
               className="social-task-button social-task-claim"
               disabled={claim.isPending}
