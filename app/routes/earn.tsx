@@ -19,21 +19,21 @@ import { showAd } from "@/lib/adsgram";
 import { mesobeApi, useMesobeStatus } from "@/lib/mesobe";
 
 import type { AdType, MesobeStatus } from "../../shared/adsgram";
+import { MESOBE_PER_AD } from "../../shared/economics";
 
-type TadsWidget = {
-  loadAd(): Promise<unknown>;
+type TadsController = {
   showAd(): Promise<unknown>;
-  destroyAd(): void;
 };
 
 type TadsSdk = {
-  init(options: {
-    widgetId: string;
-    type: "static";
-    debug: boolean;
-    onAdsNotFound: () => void;
-    onShowReward: (adId: string) => void;
-  }): TadsWidget;
+  ads: {
+    init(options: {
+      placement: number;
+      type: "FULLSCREEN_REWARDED";
+      onAdsNotFound: () => void;
+      onShowReward: (adId: unknown) => void;
+    }): Promise<TadsController>;
+  };
 };
 
 declare global {
@@ -48,10 +48,12 @@ function tadsLog(event: string, details?: unknown) {
 
 async function waitForTadsSdk() {
   for (let attempt = 0; attempt < 50; attempt++) {
-    if (window.tads) return window.tads;
+    if (window.tads?.ads?.init) return window.tads;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error("TADS SDK did not become available from the root script.");
+  throw new Error(
+    "TADS rewarded API did not become available from the root script.",
+  );
 }
 
 function waitForPaint() {
@@ -91,7 +93,12 @@ export default function EarnRoute() {
   const [adTab, setAdTab] = useState<"adsgram" | "tads">("adsgram");
   const [tadsMessage, setTadsMessage] = useState("");
   const [tadsLoading, setTadsLoading] = useState(false);
+  const [tadsShowing, setTadsShowing] = useState(false);
+  const [tadsController, setTadsController] = useState<TadsController | null>(
+    null,
+  );
   const [tadsAttempt, setTadsAttempt] = useState(0);
+  const tadsRewardShown = useRef(false);
   const [now, setNow] = useState(0);
   // A ref locks synchronously, so a double tap cannot pass before re-render.
   const isAdPlaying = useRef(false);
@@ -128,60 +135,53 @@ export default function EarnRoute() {
     if (adTab !== "tads" || !tadsEnabled || !statusLoaded) return;
     let mounted = true;
     let noFill = false;
-    let widget: TadsWidget | undefined;
+    setTadsController(null);
     setTadsLoading(true);
-    setTadsMessage("Loading TADS ads…");
+    setTadsMessage("Preparing fullscreen rewarded ad…");
 
     async function loadTadsAd() {
       try {
         await waitForPaint();
-        const container = document.getElementById("tads-container-14890");
-        if (!container?.isConnected) {
-          throw new Error(
-            "The TADS container is not mounted in the active tab.",
-          );
-        }
-        for (let attempt = 0; attempt < 20; attempt++) {
-          if (container.getClientRects().length > 0) break;
-          await waitForPaint();
-        }
-        if (container.getClientRects().length === 0) {
-          throw new Error("The TADS container is not visible.");
+        const panel = document.getElementById("earn-panel-tads");
+        if (!panel?.isConnected || panel.getClientRects().length === 0) {
+          throw new Error("The active TADS tab is not visible.");
         }
 
         const sdk = await waitForTadsSdk();
         if (!mounted) return;
-        tadsLog("SDK ready; initializing visible widget 14890", {
-          width: container.clientWidth,
-          height: container.clientHeight,
-        });
-        widget = sdk.init({
-          widgetId: "14890",
-          type: "static",
-          debug: import.meta.env.DEV,
+        tadsLog("TADS rewarded API ready; initializing placement 14890");
+        const controller = await sdk.ads.init({
+          placement: 14890,
+          type: "FULLSCREEN_REWARDED",
           onAdsNotFound: () => {
             noFill = true;
             tadsLog("no-fill: TADS reported no available ad");
             if (mounted) {
+              setTadsController(null);
               setTadsMessage(
-                "No TADS ad is available right now. Please try again later.",
+                "No TADS rewarded ad is available right now. Please try again later.",
               );
               setTadsLoading(false);
             }
           },
-          onShowReward: (adId) => tadsLog("ad viewed", { adId }),
+          onShowReward: (adId) => {
+            tadsRewardShown.current = true;
+            tadsLog("reward impression callback", { adId });
+            if (mounted) {
+              setTadsMessage(
+                `Ad viewed. +${MESOBE_PER_AD} MESOBE is pending TADS confirmation.`,
+              );
+            }
+          },
         });
-        const loaded = await widget.loadAd();
-        tadsLog("loadAd resolved", loaded);
         if (!mounted || noFill) return;
-        await widget.showAd();
-        if (mounted && !noFill) {
-          tadsLog("showAd resolved");
-          setTadsMessage("");
-        }
+        setTadsController(controller);
+        setTadsMessage("TADS fullscreen rewarded ad is ready.");
+        tadsLog("controller initialized for placement 14890");
       } catch (failure) {
-        tadsLog("load/show error", failure);
+        tadsLog("init error", failure);
         if (mounted) {
+          setTadsController(null);
           setTadsMessage(
             failure instanceof Error
               ? `TADS could not load an ad: ${failure.message}`
@@ -196,9 +196,38 @@ export default function EarnRoute() {
     void loadTadsAd();
     return () => {
       mounted = false;
-      widget?.destroyAd();
+      setTadsController(null);
     };
   }, [adTab, statusLoaded, tadsAttempt, tadsEnabled]);
+
+  async function showTadsAd() {
+    if (!tadsController || tadsShowing) return;
+    tadsRewardShown.current = false;
+    setTadsShowing(true);
+    setTadsMessage("Opening fullscreen rewarded ad…");
+    tadsLog("showAd requested by user");
+    try {
+      await tadsController.showAd();
+      if (!tadsRewardShown.current) {
+        setTadsMessage("Ad closed without a reward callback.");
+        tadsLog("showAd resolved without reward callback");
+      } else {
+        setTadsMessage(
+          `Ad viewed. +${MESOBE_PER_AD} MESOBE is pending TADS confirmation.`,
+        );
+        tadsLog("showAd resolved with reward callback");
+      }
+    } catch (failure) {
+      setTadsMessage(
+        failure instanceof Error
+          ? `TADS ad could not be shown: ${failure.message}`
+          : "TADS ad could not be shown. Please try again.",
+      );
+      tadsLog("showAd error", failure);
+    } finally {
+      setTadsShowing(false);
+    }
+  }
 
   useEffect(() => {
     if (!hasTimer) return;
@@ -486,21 +515,29 @@ export default function EarnRoute() {
               aria-labelledby="earn-tab-tads"
               className="tads-panel"
             >
-              <div
-                id="tads-container-14890"
-                className="tads-widget-container"
-              />
               {tadsMessage && (
                 <p
                   className={
-                    tadsLoading ? "ad-unavailable" : "ad-unavailable tads-error"
+                    tadsLoading || tadsController
+                      ? "ad-unavailable"
+                      : "ad-unavailable tads-error"
                   }
-                  role={tadsLoading ? "status" : "alert"}
+                  role={tadsLoading || tadsController ? "status" : "alert"}
                 >
                   {tadsMessage}
                 </p>
               )}
-              {!tadsLoading && tadsMessage && (
+              {tadsController && (
+                <button
+                  className="watch-button tads-retry"
+                  type="button"
+                  disabled={tadsShowing}
+                  onClick={showTadsAd}
+                >
+                  {tadsShowing ? "Opening ad…" : "Watch fullscreen ad"}
+                </button>
+              )}
+              {!tadsLoading && !tadsController && tadsMessage && (
                 <button
                   className="watch-button tads-retry"
                   type="button"

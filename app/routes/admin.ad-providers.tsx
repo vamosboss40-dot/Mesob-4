@@ -19,7 +19,7 @@ const providers: {
   {
     id: "tads",
     name: "TADS",
-    description: "Static ads in the TADS tab on the Earn page.",
+    description: "Fullscreen rewarded ads in the TADS tab on the Earn page.",
   },
 ];
 

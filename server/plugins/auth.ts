@@ -10,6 +10,7 @@ export default createAuthPlugin({
     "/api/adsgram",
     "/api/access",
     "/api/telegram/webhook",
+    "/api/tads",
     "/api/wallet",
     "/api/referrals",
     "/api/games",
