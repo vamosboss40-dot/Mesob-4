@@ -1,9 +1,9 @@
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { defineEventHandler, getHeader } from "h3";
 import { z } from "zod";
 
-import { json, safeEqual } from "../../../lib/mesobe.js";
+import { json } from "../../../lib/mesobe.js";
 import { creditTadsReward } from "../../../lib/tads.js";
 
 const payloadSchema = z.object({
@@ -12,12 +12,17 @@ const payloadSchema = z.object({
 });
 
 export default defineEventHandler(async (event) => {
-  const secret = process.env.TADS_WEBHOOK_SECRET?.trim(); // config-ok: deploy secret
-  if (!secret) return json({ error: "TADS webhook is not configured." }, 503);
+  const secret = process.env.TADS_WEBHOOK_SECRET; // config-ok: deploy secret
+  if (!secret?.trim()) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn("TADS_WEBHOOK_SECRET is not configured; rejecting webhook.");
+    }
+    return json({ error: "TADS webhook is not configured." }, 503);
+  }
 
   const header = getHeader(event, "x-tads-signature") ?? "";
   const match = /^t=(\d+),v1=([a-f\d]{64})$/i.exec(header);
-  if (!match) return json({ error: "Invalid TADS signature." }, 403);
+  if (!match) return json({ error: "Invalid TADS signature." }, 401);
 
   const timestamp = match[1]!;
   const providedSignature = match[2]!;
@@ -26,15 +31,17 @@ export default defineEventHandler(async (event) => {
     !Number.isSafeInteger(timestampSeconds) ||
     Math.abs(Date.now() / 1000 - timestampSeconds) > 300
   ) {
-    return json({ error: "Expired TADS signature." }, 403);
+    return json({ error: "Expired TADS signature." }, 401);
   }
 
   const rawBody = await event.req.text();
   const expectedSignature = createHmac("sha256", secret)
     .update(`${timestamp}.${rawBody}`)
-    .digest("hex");
-  if (!safeEqual(providedSignature, expectedSignature)) {
-    return json({ error: "Invalid TADS signature." }, 403);
+    .digest();
+  if (
+    !timingSafeEqual(Buffer.from(providedSignature, "hex"), expectedSignature)
+  ) {
+    return json({ error: "Invalid TADS signature." }, 401);
   }
 
   let parsedBody: unknown;

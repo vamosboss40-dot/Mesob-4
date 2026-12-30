@@ -11,7 +11,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Link } from "react-router";
 
 import { AdminNavLink } from "@/components/AdminNavLink";
@@ -235,11 +235,15 @@ export default function EarnRoute() {
     if (!tadsShowing) return;
     const bodyOverflow = document.body.style.overflow;
     const rootOverflow = document.documentElement.style.overflow;
+    const main = document.querySelector<HTMLElement>(".agent-native-app-main");
+    const mainOverflow = main?.style.overflow;
     document.body.style.overflow = "hidden";
     document.documentElement.style.overflow = "hidden";
+    if (main) main.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = bodyOverflow;
       document.documentElement.style.overflow = rootOverflow;
+      if (main) main.style.overflow = mainOverflow ?? "";
     };
   }, [tadsShowing]);
 
@@ -601,9 +605,11 @@ export default function EarnRoute() {
           </button>
         </div>
       )}
-      {tadsShowing && (
-        <div className="tads-fullscreen-backdrop" aria-hidden="true" />
-      )}
+      {tadsShowing &&
+        createPortal(
+          <div className="tads-fullscreen-backdrop" aria-hidden="true" />,
+          document.body,
+        )}
     </main>
   );
 }
