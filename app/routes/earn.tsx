@@ -1,5 +1,3 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
 import {
   IconCheck,
   IconCircleCheck,
@@ -12,6 +10,8 @@ import {
   IconUsers,
   IconX,
 } from "@tabler/icons-react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 
 import { AdminNavLink } from "@/components/AdminNavLink";
 import { AdsgramTaskCard } from "@/components/earn/AdsgramTaskCard";
@@ -19,6 +19,20 @@ import { showAd } from "@/lib/adsgram";
 import { mesobeApi, useMesobeStatus } from "@/lib/mesobe";
 
 import type { AdType, MesobeStatus } from "../../shared/adsgram";
+
+type TadsWidget = {
+  loadAd(): Promise<unknown>;
+  showAd(): Promise<unknown>;
+  destroyAd(): void;
+};
+
+declare global {
+  interface Window {
+    tads?: {
+      init(options: { widgetId: string; type: "STATIC" }): TadsWidget;
+    };
+  }
+}
 
 export function meta() {
   return [
@@ -43,15 +57,15 @@ function formatRemaining(ms: number) {
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = String(total % 60).padStart(2, "0");
-  return hours
-    ? `${hours}h ${minutes}m`
-    : `${minutes}:${seconds}`;
+  return hours ? `${hours}h ${minutes}m` : `${minutes}:${seconds}`;
 }
 
 export default function EarnRoute() {
   const [message, setMessage] = useState("");
   const [softLight, setSoftLight] = useState(false);
   const [playing, setPlaying] = useState<AdType | null>(null);
+  const [adTab, setAdTab] = useState<"adsgram" | "tads">("adsgram");
+  const [tadsMessage, setTadsMessage] = useState("");
   const [now, setNow] = useState(0);
   // A ref locks synchronously, so a double tap cannot pass before re-render.
   const isAdPlaying = useRef(false);
@@ -59,12 +73,47 @@ export default function EarnRoute() {
   const { data: status, error, refetch } = useMesobeStatus();
 
   // Server time, so changing the phone clock does not skip a cooldown.
-  const serverNow = status ? status.serverNow + Math.max(0, now - status.receivedAt) : 0;
+  const serverNow = status
+    ? status.serverNow + Math.max(0, now - status.receivedAt)
+    : 0;
   const taskWait = status ? status.nextTaskAvailableAt - serverNow : 0;
   const resetTimes = status
-    ? [status.nextTaskAvailableAt, status.offers.reward.resetsAt, status.offers.int.resetsAt]
+    ? [
+        status.nextTaskAvailableAt,
+        status.offers.reward.resetsAt,
+        status.offers.int.resetsAt,
+      ]
     : [];
   const hasTimer = resetTimes.some((time) => time !== null && time > serverNow);
+
+  useEffect(() => {
+    if (adTab !== "tads") return;
+    let mounted = true;
+    let widget: TadsWidget | undefined;
+    setTadsMessage("Loading TADS ads…");
+
+    async function loadTadsAd() {
+      try {
+        if (!window.tads) throw new Error("TADS SDK is unavailable.");
+        widget = window.tads.init({ widgetId: "14890", type: "STATIC" });
+        await widget.loadAd();
+        if (!mounted) return;
+        await widget.showAd();
+        if (mounted) setTadsMessage("");
+      } catch {
+        if (mounted)
+          setTadsMessage(
+            "TADS ads are unavailable right now. Please try again later.",
+          );
+      }
+    }
+
+    void loadTadsAd();
+    return () => {
+      mounted = false;
+      widget?.destroyAd();
+    };
+  }, [adTab]);
 
   useEffect(() => {
     if (!hasTimer) return;
@@ -84,7 +133,9 @@ export default function EarnRoute() {
       await mesobeApi("confirm", { adType });
     }
     for (let attempt = 0; attempt < 8; attempt++) {
-      const next = await mesobeApi<MesobeStatus>(`status?sessionId=${sessionId}`);
+      const next = await mesobeApi<MesobeStatus>(
+        `status?sessionId=${sessionId}`,
+      );
       if (next.sessionStatus === "credited") {
         await refetch();
         setMessage(`+${next.offers[adType].reward} MESOBE added.`);
@@ -112,7 +163,9 @@ export default function EarnRoute() {
     setPlaying(adType);
     let sessionId: string | undefined;
     try {
-      ({ sessionId } = await mesobeApi<{ sessionId: string }>("session", { adType }));
+      ({ sessionId } = await mesobeApi<{ sessionId: string }>("session", {
+        adType,
+      }));
       try {
         await showAd(offer.blockId, status.debug);
       } catch {
@@ -132,7 +185,9 @@ export default function EarnRoute() {
 
   function startTask() {
     if (isAdPlaying.current) return;
-    taskSession.current = mesobeApi<{ sessionId: string }>("session", { adType: "task" })
+    taskSession.current = mesobeApi<{ sessionId: string }>("session", {
+      adType: "task",
+    })
       .then(({ sessionId }) => sessionId)
       .catch((failure: Error) => {
         setMessage(failure.message);
@@ -153,83 +208,231 @@ export default function EarnRoute() {
     <main className={`mesobe-app ${softLight ? "mesobe-soft" : ""}`}>
       <div className="app-shell">
         <header className="top-bar">
-          <div className="brand"><span className="brand-fruit">🪙</span><span>Mesobe Earn <b>V2</b></span></div>
-          <div className="header-right"><span className="header-label">YOUR REWARDS SPACE</span><button className="moon-toggle" aria-label="Toggle background glow" onClick={() => setSoftLight(!softLight)}><IconMoon size={21} /></button></div>
+          <div className="brand">
+            <span className="brand-fruit">🪙</span>
+            <span>
+              Mesobe Earn <b>V2</b>
+            </span>
+          </div>
+          <div className="header-right">
+            <span className="header-label">YOUR REWARDS SPACE</span>
+            <button
+              className="moon-toggle"
+              aria-label="Toggle background glow"
+              onClick={() => setSoftLight(!softLight)}
+            >
+              <IconMoon size={21} />
+            </button>
+          </div>
         </header>
-        <div className="lights" aria-hidden="true">{Array.from({ length: 16 }, (_, index) => <span key={index} />)}</div>
+        <div className="lights" aria-hidden="true">
+          {Array.from({ length: 16 }, (_, index) => (
+            <span key={index} />
+          ))}
+        </div>
 
         <div className="content earn-content">
           <section className="holiday-banner holiday-banner-art">
-            <img src="https://cdn.builder.io/api/v1/image/assets%2F55c473771fe24e9f80b5e8c6ef532dd5%2F7c83d36822364dbaa3f6ded1d8a744d5?format=webp&width=800&height=1200" alt="Mesobe Earn: Watch Ads and Earn Rewards" />
+            <img
+              src="https://cdn.builder.io/api/v1/image/assets%2F55c473771fe24e9f80b5e8c6ef532dd5%2F7c83d36822364dbaa3f6ded1d8a744d5?format=webp&width=800&height=1200"
+              alt="Mesobe Earn: Watch Ads and Earn Rewards"
+            />
           </section>
 
           <section className="earn-intro">
-            <span className="tasks-eyebrow"><span>🪙</span> MESOBE EARN V2</span>
+            <span className="tasks-eyebrow">
+              <span>🪙</span> MESOBE EARN V2
+            </span>
             <h2>Watch &amp; Earn</h2>
             <p>Watch ads, continue and collect MESOBE</p>
           </section>
 
           <section className="earn-steps" aria-label="How to earn">
-            <div><IconPlayerPlay /><span>1. Watch ads</span></div>
-            <div><IconCircleCheck /><span>2. Continue</span></div>
-            <div><span className="step-mesobe">🪙</span><span>3. Get MESOBE</span></div>
+            <div>
+              <IconPlayerPlay />
+              <span>1. Watch ads</span>
+            </div>
+            <div>
+              <IconCircleCheck />
+              <span>2. Continue</span>
+            </div>
+            <div>
+              <span className="step-mesobe">🪙</span>
+              <span>3. Get MESOBE</span>
+            </div>
           </section>
 
-          {error && <p className="ad-unavailable" role="status">{error.message}</p>}
+          <div
+            className="earn-ad-tabs"
+            role="tablist"
+            aria-label="Ad providers"
+          >
+            <button
+              id="earn-tab-adsgram"
+              className={adTab === "adsgram" ? "active" : ""}
+              role="tab"
+              aria-selected={adTab === "adsgram"}
+              aria-controls="earn-panel-adsgram"
+              onClick={() => setAdTab("adsgram")}
+            >
+              Adsgram
+            </button>
+            <button
+              id="earn-tab-tads"
+              className={adTab === "tads" ? "active" : ""}
+              role="tab"
+              aria-selected={adTab === "tads"}
+              aria-controls="earn-panel-tads"
+              onClick={() => setAdTab("tads")}
+            >
+              TADS
+            </button>
+          </div>
 
-          <section className="ad-offers" aria-label="Ad offers">
-            {adOffers.map(({ adType, name }) => {
-              const offer = status?.offers[adType];
-              const wait = offer?.resetsAt ? offer.resetsAt - serverNow : 0;
-              return (
-                <article className="ad-offer" key={adType}>
-                  <span className="ad-status" aria-hidden="true" />
-                  <div className="adsgram-logo" aria-hidden="true">A</div>
-                  <div className="ad-offer-info"><h3>{name}</h3><p>{offer?.used ?? 0}/{offer?.cap ?? 25} watched · 12h</p><span className="task-reward"><IconCoin size={17} /> +{offer?.reward ?? "—"}</span></div>
-                  <span className="ad-tag">AD</span>
-                  <button className="watch-button" disabled={!status || playing !== null || wait > 0} aria-busy={playing === adType} onClick={() => watch(adType)}>
-                    {playing === adType ? "Loading…" : wait > 0 ? formatRemaining(wait) : "Watch ads"}
-                  </button>
-                </article>
-              );
-            })}
-          </section>
+          {adTab === "adsgram" ? (
+            <section
+              id="earn-panel-adsgram"
+              role="tabpanel"
+              aria-labelledby="earn-tab-adsgram"
+            >
+              {error && (
+                <p className="ad-unavailable" role="status">
+                  {error.message}
+                </p>
+              )}
+              <section className="ad-offers" aria-label="Adsgram offers">
+                {adOffers.map(({ adType, name }) => {
+                  const offer = status?.offers[adType];
+                  const wait = offer?.resetsAt ? offer.resetsAt - serverNow : 0;
+                  return (
+                    <article className="ad-offer" key={adType}>
+                      <span className="ad-status" aria-hidden="true" />
+                      <div className="adsgram-logo" aria-hidden="true">
+                        A
+                      </div>
+                      <div className="ad-offer-info">
+                        <h3>{name}</h3>
+                        <p>
+                          {offer?.used ?? 0}/{offer?.cap ?? 25} watched · 12h
+                        </p>
+                        <span className="task-reward">
+                          <IconCoin size={17} /> +{offer?.reward ?? "—"}
+                        </span>
+                      </div>
+                      <span className="ad-tag">AD</span>
+                      <button
+                        className="watch-button"
+                        disabled={!status || playing !== null || wait > 0}
+                        aria-busy={playing === adType}
+                        onClick={() => watch(adType)}
+                      >
+                        {playing === adType
+                          ? "Loading…"
+                          : wait > 0
+                            ? formatRemaining(wait)
+                            : "Watch ads"}
+                      </button>
+                    </article>
+                  );
+                })}
+              </section>
 
-          <AdsgramTaskCard
-            blockId={status?.offers.task.blockId ?? ""}
-            debug={status?.debug ?? false}
-            reward={status?.offers.task.reward ?? 0}
-            cooldownLabel={taskWait > 0 ? formatRemaining(taskWait) : null}
-            disabled={!status || playing !== null}
-            notice={status && !status.offers.task.blockId ? "Task ads are not set up yet." : null}
-            onStart={startTask}
-            onReward={rewardTask}
-            onFallback={watch}
-          />
+              <AdsgramTaskCard
+                blockId={status?.offers.task.blockId ?? ""}
+                debug={status?.debug ?? false}
+                reward={status?.offers.task.reward ?? 0}
+                cooldownLabel={taskWait > 0 ? formatRemaining(taskWait) : null}
+                disabled={!status || playing !== null}
+                notice={
+                  status && !status.offers.task.blockId
+                    ? "Task ads are not set up yet."
+                    : null
+                }
+                onStart={startTask}
+                onReward={rewardTask}
+                onFallback={watch}
+              />
 
-          <section className="missions">
-            <h3 className="mission-heading"><span />Missions</h3>
-            {missions.map(({ name, target, reward }) => (
-              <article className="mission-card" key={name}>
-                <span className="mission-icon" aria-hidden="true">?</span>
-                <div className="mission-info"><h4>{name}</h4><p>{Math.min(status?.totalWatched ?? 0, target)}/{target} ads · <span>{reward}</span></p></div>
-                <button className="claim-button" disabled>Claim</button>
-                <div className="mission-progress"><span /></div>
-              </article>
-            ))}
-          </section>
+              <section className="missions">
+                <h3 className="mission-heading">
+                  <span />
+                  Missions
+                </h3>
+                {missions.map(({ name, target, reward }) => (
+                  <article className="mission-card" key={name}>
+                    <span className="mission-icon" aria-hidden="true">
+                      ?
+                    </span>
+                    <div className="mission-info">
+                      <h4>{name}</h4>
+                      <p>
+                        {Math.min(status?.totalWatched ?? 0, target)}/{target}{" "}
+                        ads · <span>{reward}</span>
+                      </p>
+                    </div>
+                    <button className="claim-button" disabled>
+                      Claim
+                    </button>
+                    <div className="mission-progress">
+                      <span />
+                    </div>
+                  </article>
+                ))}
+              </section>
+            </section>
+          ) : (
+            <section
+              id="earn-panel-tads"
+              role="tabpanel"
+              aria-labelledby="earn-tab-tads"
+              className="tads-panel"
+            >
+              <div
+                id="tads-container-14890"
+                className="tads-widget-container"
+              />
+              {tadsMessage && (
+                <p className="ad-unavailable" role="status">
+                  {tadsMessage}
+                </p>
+              )}
+            </section>
+          )}
         </div>
 
         <nav className="bottom-nav" aria-label="Main navigation">
-          <Link to="/"><IconHome size={23} stroke={1.8} /><span>Home</span></Link>
-          <Link to="/tasks"><IconListCheck size={23} stroke={1.8} /><span>Tasks</span></Link>
-          <Link to="/earn" className="selected" aria-current="page"><IconPlayerPlay size={23} stroke={1.8} /><span>Earn</span></Link>
-          <Link to="/refer"><IconUsers size={23} stroke={1.8} /><span>Refer</span></Link>
-          <Link to="/profile"><IconUser size={23} stroke={1.8} /><span>Profile</span></Link>
+          <Link to="/">
+            <IconHome size={23} stroke={1.8} />
+            <span>Home</span>
+          </Link>
+          <Link to="/tasks">
+            <IconListCheck size={23} stroke={1.8} />
+            <span>Tasks</span>
+          </Link>
+          <Link to="/earn" className="selected" aria-current="page">
+            <IconPlayerPlay size={23} stroke={1.8} />
+            <span>Earn</span>
+          </Link>
+          <Link to="/refer">
+            <IconUsers size={23} stroke={1.8} />
+            <span>Refer</span>
+          </Link>
+          <Link to="/profile">
+            <IconUser size={23} stroke={1.8} />
+            <span>Profile</span>
+          </Link>
           <AdminNavLink />
         </nav>
       </div>
-      {message && <div className="toast" role="status"><IconCheck size={18} /><span>{message}</span><button aria-label="Dismiss message" onClick={() => setMessage("")}><IconX size={17} /></button></div>}
+      {message && (
+        <div className="toast" role="status">
+          <IconCheck size={18} />
+          <span>{message}</span>
+          <button aria-label="Dismiss message" onClick={() => setMessage("")}>
+            <IconX size={17} />
+          </button>
+        </div>
+      )}
     </main>
   );
 }

@@ -392,6 +392,11 @@
 .mesobe-app .watch-button:disabled { opacity: .5; cursor: default; box-shadow: none; }
 .adsgram-task { display: block; width: 100%; padding: 12px; border: 1px solid #17381d; border-radius: 14px; background: #0b2411; color: #f3f8ed; --adsgram-task-button-width: 110px; --adsgram-task-icon-size: 56px; }
 .adsgram-task [slot="reward"] { color: #f3ce3e; font-size: 14px; font-weight: 750; }
+.earn-ad-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 0 0 14px; padding: 5px; border: 1px solid #17371d; border-radius: 14px; background: #07190c; }
+.earn-ad-tabs button { min-height: 43px; border-radius: 10px; color: #9aac96; background: transparent; font-size: 14px; font-weight: 750; cursor: pointer; }
+.earn-ad-tabs button.active { color: #142608; background: linear-gradient(110deg, #bcf451, #69d733); }
+.tads-panel { min-height: 100px; }
+.tads-widget-container { min-height: 100px; }
 .adsgram-task .adsgram-task-button { min-width: 100px; display: flex; align-items: center; justify-content: center; }
 .ad-fallback { margin-top: 12px; text-align: center; color: #9aac96; font-size: 14px; }
 .ad-fallback p { margin: 0 0 10px; }

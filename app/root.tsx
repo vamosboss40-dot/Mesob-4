@@ -68,6 +68,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="apple-touch-icon" href={appPath("/icon-180.svg")} />
         {/* Must run before routing drops the launch data from the URL. */}
         <script src={TELEGRAM_SDK} />
+        <script
+          src="https://w.tads.me/widget.js"
+          data-app="app_fWZWr9bTETF1K0AS"
+        />
         <Meta />
         <Links />
       </head>
