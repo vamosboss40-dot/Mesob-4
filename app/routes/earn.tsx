@@ -158,6 +158,7 @@ export default function EarnRoute() {
             tadsLog("no-fill: TADS reported no available ad");
             if (mounted) {
               setTadsController(null);
+              setTadsShowing(false);
               setTadsMessage(
                 "No TADS rewarded ad is available right now. Please try again later.",
               );
