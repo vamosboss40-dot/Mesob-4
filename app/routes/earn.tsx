@@ -26,12 +26,36 @@ type TadsWidget = {
   destroyAd(): void;
 };
 
+type TadsSdk = {
+  init(options: {
+    widgetId: string;
+    type: "static";
+    debug: boolean;
+    onAdsNotFound: () => void;
+    onShowReward: (adId: string) => void;
+  }): TadsWidget;
+};
+
 declare global {
   interface Window {
-    tads?: {
-      init(options: { widgetId: string; type: "STATIC" }): TadsWidget;
-    };
+    tads?: TadsSdk;
   }
+}
+
+function tadsLog(event: string, details?: unknown) {
+  if (import.meta.env.DEV) console.info(`[TADS] ${event}`, details ?? "");
+}
+
+async function waitForTadsSdk() {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (window.tads) return window.tads;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("TADS SDK did not become available from the root script.");
+}
+
+function waitForPaint() {
+  return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 }
 
 export function meta() {
@@ -103,19 +127,60 @@ export default function EarnRoute() {
   useEffect(() => {
     if (adTab !== "tads" || !tadsEnabled || !statusLoaded) return;
     let mounted = true;
+    let noFill = false;
     let widget: TadsWidget | undefined;
     setTadsLoading(true);
     setTadsMessage("Loading TADS ads…");
 
     async function loadTadsAd() {
       try {
-        if (!window.tads) throw new Error("TADS SDK is unavailable.");
-        widget = window.tads.init({ widgetId: "14890", type: "STATIC" });
-        await widget.loadAd();
+        await waitForPaint();
+        const container = document.getElementById("tads-container-14890");
+        if (!container?.isConnected) {
+          throw new Error(
+            "The TADS container is not mounted in the active tab.",
+          );
+        }
+        for (let attempt = 0; attempt < 20; attempt++) {
+          if (container.getClientRects().length > 0) break;
+          await waitForPaint();
+        }
+        if (container.getClientRects().length === 0) {
+          throw new Error("The TADS container is not visible.");
+        }
+
+        const sdk = await waitForTadsSdk();
         if (!mounted) return;
+        tadsLog("SDK ready; initializing visible widget 14890", {
+          width: container.clientWidth,
+          height: container.clientHeight,
+        });
+        widget = sdk.init({
+          widgetId: "14890",
+          type: "static",
+          debug: import.meta.env.DEV,
+          onAdsNotFound: () => {
+            noFill = true;
+            tadsLog("no-fill: TADS reported no available ad");
+            if (mounted) {
+              setTadsMessage(
+                "No TADS ad is available right now. Please try again later.",
+              );
+              setTadsLoading(false);
+            }
+          },
+          onShowReward: (adId) => tadsLog("ad viewed", { adId }),
+        });
+        const loaded = await widget.loadAd();
+        tadsLog("loadAd resolved", loaded);
+        if (!mounted || noFill) return;
         await widget.showAd();
-        if (mounted) setTadsMessage("");
+        if (mounted && !noFill) {
+          tadsLog("showAd resolved");
+          setTadsMessage("");
+        }
       } catch (failure) {
+        tadsLog("load/show error", failure);
         if (mounted) {
           setTadsMessage(
             failure instanceof Error
@@ -124,7 +189,7 @@ export default function EarnRoute() {
           );
         }
       } finally {
-        if (mounted) setTadsLoading(false);
+        if (mounted && !noFill) setTadsLoading(false);
       }
     }
 

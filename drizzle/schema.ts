@@ -265,6 +265,16 @@ export const dailyBonusClaims = pgTable(
   (table) => [primaryKey({ columns: [table.telegramId, table.day] })],
 );
 
+export const dailyBonusAdViews = pgTable(
+  "daily_bonus_ad_views",
+  {
+    telegramId: text("telegram_id").notNull(),
+    day: text("day").notNull(),
+    completedAt: bigint("completed_at", { mode: "number" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.telegramId, table.day] })],
+);
+
 export const spinDays = pgTable(
   "spin_days",
   {

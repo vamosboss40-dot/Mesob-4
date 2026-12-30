@@ -6,6 +6,7 @@ import { json, requireTelegramUser } from "./mesobe.js";
 import { creditReferrerCommission } from "./referrals.js";
 
 const {
+  dailyBonusAdViews,
   dailyBonusClaims,
   mesobeWallets,
   redeemCodeClaims,
@@ -222,7 +223,8 @@ export async function approveDeposit(adminId: string, id: string) {
     await tx
       .update(mesobeWallets)
       .set({
-        [currency === "ETB" ? "etbCents" : "usdtCents"]: sql`${balanceColumn(currency)} + ${deposit.amountCents}`,
+        [currency === "ETB" ? "etbCents" : "usdtCents"]:
+          sql`${balanceColumn(currency)} + ${deposit.amountCents}`,
       })
       .where(eq(mesobeWallets.telegramId, deposit.telegramId));
     await writeLedger(tx, {
@@ -303,8 +305,11 @@ export async function swapBalance(
     const [wallet] = await tx
       .update(mesobeWallets)
       .set({
-        [input.from === "MESOBE" ? "balance" : input.from === "ETB" ? "etbCents" : "usdtCents"]:
-          sql`${balanceColumn(input.from)} - ${debit}`,
+        [input.from === "MESOBE"
+          ? "balance"
+          : input.from === "ETB"
+            ? "etbCents"
+            : "usdtCents"]: sql`${balanceColumn(input.from)} - ${debit}`,
       })
       .where(
         and(
@@ -314,14 +319,20 @@ export async function swapBalance(
       )
       .returning({ telegramId: mesobeWallets.telegramId });
     if (!wallet) {
-      throw new WalletError(`You do not have enough ${input.from} to swap.`, 402);
+      throw new WalletError(
+        `You do not have enough ${input.from} to swap.`,
+        402,
+      );
     }
 
     await tx
       .update(mesobeWallets)
       .set({
-        [input.to === "MESOBE" ? "balance" : input.to === "ETB" ? "etbCents" : "usdtCents"]:
-          sql`${balanceColumn(input.to)} + ${credit}`,
+        [input.to === "MESOBE"
+          ? "balance"
+          : input.to === "ETB"
+            ? "etbCents"
+            : "usdtCents"]: sql`${balanceColumn(input.to)} + ${credit}`,
       })
       .where(eq(mesobeWallets.telegramId, telegramId));
 
@@ -396,7 +407,10 @@ export async function requestWithdrawal(
       )
       .returning({ telegramId: mesobeWallets.telegramId });
     if (!wallet) {
-      throw new WalletError(`You do not have enough ${input.currency} to withdraw.`, 402);
+      throw new WalletError(
+        `You do not have enough ${input.currency} to withdraw.`,
+        402,
+      );
     }
 
     const id = crypto.randomUUID();
@@ -450,9 +464,17 @@ export async function savePayoutAddresses(
   input: { telebirr?: string | undefined; usdtBep20?: string | undefined },
 ) {
   const telebirrPhone =
-    input.telebirr === undefined ? undefined : input.telebirr === "" ? null : normalizeDestination("ETB", input.telebirr);
+    input.telebirr === undefined
+      ? undefined
+      : input.telebirr === ""
+        ? null
+        : normalizeDestination("ETB", input.telebirr);
   const usdtBep20Address =
-    input.usdtBep20 === undefined ? undefined : input.usdtBep20 === "" ? null : normalizeDestination("USDT", input.usdtBep20);
+    input.usdtBep20 === undefined
+      ? undefined
+      : input.usdtBep20 === ""
+        ? null
+        : normalizeDestination("USDT", input.usdtBep20);
   const updates = {
     ...(telebirrPhone !== undefined && { telebirrPhone }),
     ...(usdtBep20Address !== undefined && { usdtBep20Address }),
@@ -460,8 +482,16 @@ export async function savePayoutAddresses(
   };
   await getDb()
     .insert(walletPayoutAddresses)
-    .values({ telegramId, telebirrPhone: telebirrPhone ?? null, usdtBep20Address: usdtBep20Address ?? null, updatedAt: updates.updatedAt })
-    .onConflictDoUpdate({ target: walletPayoutAddresses.telegramId, set: updates });
+    .values({
+      telegramId,
+      telebirrPhone: telebirrPhone ?? null,
+      usdtBep20Address: usdtBep20Address ?? null,
+      updatedAt: updates.updatedAt,
+    })
+    .onConflictDoUpdate({
+      target: walletPayoutAddresses.telegramId,
+      set: updates,
+    });
   return getPayoutAddresses(telegramId);
 }
 
@@ -535,7 +565,12 @@ export async function redeemCode(telegramId: string, rawCode: string) {
       currency: "MESOBE",
       amount: row.amountMesobe,
     });
-    await creditReferrerCommission(tx, telegramId, row.amountMesobe, `redeem:${code}:${telegramId}`);
+    await creditReferrerCommission(
+      tx,
+      telegramId,
+      row.amountMesobe,
+      `redeem:${code}:${telegramId}`,
+    );
     return { credited: row.amountMesobe };
   });
 }
@@ -551,19 +586,71 @@ export async function getDailyBonusStatus(telegramId: string) {
   const [claim] = await getDb()
     .select({ telegramId: dailyBonusClaims.telegramId })
     .from(dailyBonusClaims)
-    .where(and(eq(dailyBonusClaims.telegramId, telegramId), eq(dailyBonusClaims.day, day)));
-  return { amount: DAILY_BONUS_MESOBE, claimedToday: Boolean(claim) };
+    .where(
+      and(
+        eq(dailyBonusClaims.telegramId, telegramId),
+        eq(dailyBonusClaims.day, day),
+      ),
+    );
+  const [adView] = await getDb()
+    .select({ telegramId: dailyBonusAdViews.telegramId })
+    .from(dailyBonusAdViews)
+    .where(
+      and(
+        eq(dailyBonusAdViews.telegramId, telegramId),
+        eq(dailyBonusAdViews.day, day),
+      ),
+    );
+  return {
+    amount: DAILY_BONUS_MESOBE,
+    claimedToday: Boolean(claim),
+    adWatchedToday: Boolean(adView),
+  };
+}
+
+export async function completeDailyBonusAd(telegramId: string) {
+  const day = utcDay();
+  return getDb().transaction(async (tx) => {
+    const [claim] = await tx
+      .select({ telegramId: dailyBonusClaims.telegramId })
+      .from(dailyBonusClaims)
+      .where(
+        and(
+          eq(dailyBonusClaims.telegramId, telegramId),
+          eq(dailyBonusClaims.day, day),
+        ),
+      );
+    if (claim) throw new WalletError("You already claimed today's bonus.", 409);
+
+    await tx
+      .insert(dailyBonusAdViews)
+      .values({ telegramId, day, completedAt: Date.now() })
+      .onConflictDoNothing();
+    return { adWatched: true };
+  });
 }
 
 export async function claimDailyBonus(telegramId: string) {
   const day = utcDay();
   return getDb().transaction(async (tx) => {
+    const [adView] = await tx
+      .select({ telegramId: dailyBonusAdViews.telegramId })
+      .from(dailyBonusAdViews)
+      .where(
+        and(
+          eq(dailyBonusAdViews.telegramId, telegramId),
+          eq(dailyBonusAdViews.day, day),
+        ),
+      );
+    if (!adView) throw new WalletError("Watch the daily bonus ad first.", 403);
+
     const [claim] = await tx
       .insert(dailyBonusClaims)
       .values({ telegramId, day, createdAt: Date.now() })
       .onConflictDoNothing()
       .returning();
-    if (!claim) throw new WalletError("You already claimed today's bonus.", 409);
+    if (!claim)
+      throw new WalletError("You already claimed today's bonus.", 409);
 
     await ensureWallet(tx, telegramId);
     await tx
@@ -578,7 +665,12 @@ export async function claimDailyBonus(telegramId: string) {
       currency: "MESOBE",
       amount: DAILY_BONUS_MESOBE,
     });
-    await creditReferrerCommission(tx, telegramId, DAILY_BONUS_MESOBE, `daily:${day}:${telegramId}`);
+    await creditReferrerCommission(
+      tx,
+      telegramId,
+      DAILY_BONUS_MESOBE,
+      `daily:${day}:${telegramId}`,
+    );
     return { credited: DAILY_BONUS_MESOBE };
   });
 }
@@ -601,7 +693,10 @@ export async function completeWithdrawal(adminId: string, id: string) {
       .for("update");
     if (!request) throw new WalletError("Withdrawal not found.", 404);
     if (request.status !== "pending") {
-      throw new WalletError(`This withdrawal is already ${request.status}.`, 409);
+      throw new WalletError(
+        `This withdrawal is already ${request.status}.`,
+        409,
+      );
     }
     const [completed] = await tx
       .update(walletWithdrawalRequests)
@@ -612,7 +707,11 @@ export async function completeWithdrawal(adminId: string, id: string) {
   });
 }
 
-export async function rejectWithdrawal(adminId: string, id: string, note: string) {
+export async function rejectWithdrawal(
+  adminId: string,
+  id: string,
+  note: string,
+) {
   return getDb().transaction(async (tx) => {
     const [request] = await tx
       .select()
@@ -621,7 +720,10 @@ export async function rejectWithdrawal(adminId: string, id: string, note: string
       .for("update");
     if (!request) throw new WalletError("Withdrawal not found.", 404);
     if (request.status !== "pending") {
-      throw new WalletError(`This withdrawal is already ${request.status}.`, 409);
+      throw new WalletError(
+        `This withdrawal is already ${request.status}.`,
+        409,
+      );
     }
     const currency = request.currency as "ETB" | "USDT";
     const [rejected] = await tx
@@ -639,8 +741,12 @@ export async function rejectWithdrawal(adminId: string, id: string, note: string
       .update(mesobeWallets)
       .set(
         currency === "ETB"
-          ? { etbCents: sql`${mesobeWallets.etbCents} + ${request.amountCents}` }
-          : { usdtCents: sql`${mesobeWallets.usdtCents} + ${request.amountCents}` },
+          ? {
+              etbCents: sql`${mesobeWallets.etbCents} + ${request.amountCents}`,
+            }
+          : {
+              usdtCents: sql`${mesobeWallets.usdtCents} + ${request.amountCents}`,
+            },
       )
       .where(eq(mesobeWallets.telegramId, request.telegramId));
     await writeLedger(tx, {
