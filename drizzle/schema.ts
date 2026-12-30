@@ -4,6 +4,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   index,
   integer,
   pgTable,
@@ -344,3 +345,10 @@ export const telegramBroadcastDeliveries = pgTable(
     ),
   ],
 );
+
+export const adProviderSettings = pgTable("ad_provider_settings", {
+  provider: text("provider").primaryKey(),
+  enabled: boolean("enabled").notNull().default(true),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+  updatedBy: text("updated_by").notNull(),
+});

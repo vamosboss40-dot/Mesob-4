@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({ db: null as unknown }));
@@ -14,13 +14,13 @@ vi.mock("../db.js", async () => {
   };
 });
 
-const { creditPendingView, getStatus, startSession } = await import(
-  "./mesobe.js"
-);
+const { creditPendingView, getStatus, startSession } =
+  await import("./mesobe.js");
+const { getAdProviderSettings, setAdProviderEnabled } =
+  await import("./ad-provider-settings.js");
 const { schema } = await import("../db.js");
-const { ETB_PER_MESOBE, MESOBE_PER_AD } = await import(
-  "../../shared/economics.js"
-);
+const { ETB_PER_MESOBE, MESOBE_PER_AD } =
+  await import("../../shared/economics.js");
 const { AD_USER_SHARE_ETB } = await import("./economics.js");
 
 describe("creditPendingView", () => {
@@ -38,9 +38,7 @@ describe("creditPendingView", () => {
     const started = await startSession(telegramId, "reward");
     const { sessionId } = (await started.json()) as { sessionId: string };
 
-    expect(await creditPendingView(telegramId, "reward", "adsgram")).toBe(
-      true,
-    );
+    expect(await creditPendingView(telegramId, "reward", "adsgram")).toBe(true);
     const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
     expect(await creditPendingView(telegramId, "reward", "adsgram")).toBe(
       false,
@@ -75,9 +73,7 @@ describe("creditPendingView", () => {
     const telegramId = "525252";
     for (const adType of ["reward", "int"] as const) {
       await startSession(telegramId, adType);
-      expect(await creditPendingView(telegramId, adType, "adsgram")).toBe(
-        true,
-      );
+      expect(await creditPendingView(telegramId, adType, "adsgram")).toBe(true);
     }
 
     const db = hoisted.db as ReturnType<typeof drizzle>;
@@ -101,5 +97,28 @@ describe("creditPendingView", () => {
 
   it("does not credit without a pending session", async () => {
     expect(await creditPendingView("999999", "int", "adsgram")).toBe(false);
+  });
+
+  it("toggles ad providers independently and blocks disabled Adsgram", async () => {
+    const telegramId = "626262";
+    await startSession(telegramId, "reward");
+    await setAdProviderEnabled("adsgram", false, "admin");
+
+    expect(await getAdProviderSettings()).toEqual({
+      adsgram: false,
+      tads: true,
+    });
+    expect((await startSession("737373", "int")).status).toBe(503);
+    expect(await creditPendingView(telegramId, "reward", "adsgram")).toBe(
+      false,
+    );
+
+    await setAdProviderEnabled("adsgram", true, "admin");
+    await setAdProviderEnabled("tads", false, "admin");
+    expect(await getAdProviderSettings()).toEqual({
+      adsgram: true,
+      tads: false,
+    });
+    await setAdProviderEnabled("tads", true, "admin");
   });
 });

@@ -3,13 +3,17 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, asc, count, eq, gt, gte, ne, sql } from "drizzle-orm";
 
 import type { AdType, MesobeStatus } from "../../shared/adsgram.js";
-import {
-  SPIN_UNLOCK_DAILY_CAP,
-  utcDayStart,
-} from "../../shared/games.js";
 import { ETB_PER_MESOBE, MESOBE_PER_AD } from "../../shared/economics.js";
+import { SPIN_UNLOCK_DAILY_CAP, utcDayStart } from "../../shared/games.js";
 import { getDb, schema } from "../db.js";
-import { creditReferralIfQualified, creditReferrerCommission } from "./referrals.js";
+import {
+  getAdProviderSettings,
+  isAdProviderEnabled,
+} from "./ad-provider-settings.js";
+import {
+  creditReferralIfQualified,
+  creditReferrerCommission,
+} from "./referrals.js";
 
 const { mesobeWallets, adViews, rewardEvents } = schema;
 
@@ -22,9 +26,24 @@ const RULES: Record<
   AdType,
   { cap: number | null; sessionMs: number; reward: number; cooldownMs: number }
 > = {
-  reward: { cap: 25, sessionMs: 10 * 60 * 1000, reward: MESOBE_PER_AD, cooldownMs: 0 },
-  int: { cap: 25, sessionMs: 10 * 60 * 1000, reward: MESOBE_PER_AD, cooldownMs: 60 * 1000 },
-  task: { cap: 25, sessionMs: 60 * 60 * 1000, reward: MESOBE_PER_AD, cooldownMs: 0 },
+  reward: {
+    cap: 25,
+    sessionMs: 10 * 60 * 1000,
+    reward: MESOBE_PER_AD,
+    cooldownMs: 0,
+  },
+  int: {
+    cap: 25,
+    sessionMs: 10 * 60 * 1000,
+    reward: MESOBE_PER_AD,
+    cooldownMs: 60 * 1000,
+  },
+  task: {
+    cap: 25,
+    sessionMs: 60 * 60 * 1000,
+    reward: MESOBE_PER_AD,
+    cooldownMs: 0,
+  },
   spin: { cap: null, sessionMs: 10 * 60 * 1000, reward: 0, cooldownMs: 0 },
 };
 
@@ -142,6 +161,7 @@ export async function getStatus(
 ): Promise<MesobeStatus> {
   const now = Date.now();
   const { blockIds, debug } = adsgramConfig();
+  const adProviders = await getAdProviderSettings();
   const wallet = await getWallet(telegramId);
   const [watched] = await getDb()
     .select({ total: count() })
@@ -184,6 +204,7 @@ export async function getStatus(
     balance: wallet.balance,
     totalWatched: watched?.total ?? 0,
     debug,
+    adProviders,
     serverNow: now,
     nextTaskAvailableAt: wallet.nextTaskAvailableAt,
     offers,
@@ -195,6 +216,9 @@ export async function getStatus(
 export async function startSession(telegramId: string, adType: AdType) {
   const now = Date.now();
   const { cap, sessionMs, reward, cooldownMs } = RULES[adType];
+  if (!(await isAdProviderEnabled("adsgram"))) {
+    return json({ error: "Adsgram is currently disabled." }, 503);
+  }
   if (!adsgramConfig().blockIds[adType]) {
     return json({ error: "This ad is not set up yet." }, 503);
   }
@@ -263,6 +287,7 @@ export async function creditPendingView(
 ) {
   const now = Date.now();
   const { cap, cooldownMs } = RULES[adType];
+  if (!(await isAdProviderEnabled("adsgram"))) return false;
   const credits = await recentCredits(telegramId, adType, now);
   const last = credits[credits.length - 1]?.creditedAt ?? 0;
   if (now - last < REPLAY_GAP_MS) return false;
@@ -292,17 +317,15 @@ export async function creditPendingView(
 
     if (adType === "spin") return true;
 
-    await tx
-      .insert(rewardEvents)
-      .values({
-        id: crypto.randomUUID(),
-        eventKey: view.id,
-        telegramId,
-        adType,
-        source,
-        amount: view.reward,
-        createdAt: now,
-      });
+    await tx.insert(rewardEvents).values({
+      id: crypto.randomUUID(),
+      eventKey: view.id,
+      telegramId,
+      adType,
+      source,
+      amount: view.reward,
+      createdAt: now,
+    });
 
     await tx
       .update(mesobeWallets)

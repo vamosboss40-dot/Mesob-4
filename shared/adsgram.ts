@@ -13,6 +13,7 @@ export interface MesobeStatus {
   balance: number;
   totalWatched: number;
   debug: boolean;
+  adProviders: { adsgram: boolean; tads: boolean };
   serverNow: number;
   nextTaskAvailableAt: number;
   offers: Record<AdType, AdOfferStatus>;

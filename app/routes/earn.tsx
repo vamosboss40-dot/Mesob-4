@@ -71,6 +71,9 @@ export default function EarnRoute() {
   const isAdPlaying = useRef(false);
   const taskSession = useRef<Promise<string | null>>(Promise.resolve(null));
   const { data: status, error, refetch } = useMesobeStatus();
+  const adsgramEnabled = status?.adProviders.adsgram ?? true;
+  const tadsEnabled = status?.adProviders.tads ?? true;
+  const statusLoaded = status !== undefined;
 
   // Server time, so changing the phone clock does not skip a cooldown.
   const serverNow = status
@@ -87,7 +90,15 @@ export default function EarnRoute() {
   const hasTimer = resetTimes.some((time) => time !== null && time > serverNow);
 
   useEffect(() => {
-    if (adTab !== "tads") return;
+    if (adTab === "adsgram" && !adsgramEnabled && tadsEnabled) {
+      setAdTab("tads");
+    } else if (adTab === "tads" && !tadsEnabled && adsgramEnabled) {
+      setAdTab("adsgram");
+    }
+  }, [adTab, adsgramEnabled, tadsEnabled]);
+
+  useEffect(() => {
+    if (adTab !== "tads" || !tadsEnabled || !statusLoaded) return;
     let mounted = true;
     let widget: TadsWidget | undefined;
     setTadsMessage("Loading TADS ads…");
@@ -113,7 +124,7 @@ export default function EarnRoute() {
       mounted = false;
       widget?.destroyAd();
     };
-  }, [adTab]);
+  }, [adTab, statusLoaded, tadsEnabled]);
 
   useEffect(() => {
     if (!hasTimer) return;
@@ -262,34 +273,40 @@ export default function EarnRoute() {
             </div>
           </section>
 
-          <div
-            className="earn-ad-tabs"
-            role="tablist"
-            aria-label="Ad providers"
-          >
-            <button
-              id="earn-tab-adsgram"
-              className={adTab === "adsgram" ? "active" : ""}
-              role="tab"
-              aria-selected={adTab === "adsgram"}
-              aria-controls="earn-panel-adsgram"
-              onClick={() => setAdTab("adsgram")}
+          {(adsgramEnabled || tadsEnabled) && (
+            <div
+              className="earn-ad-tabs"
+              role="tablist"
+              aria-label="Ad providers"
             >
-              Adsgram
-            </button>
-            <button
-              id="earn-tab-tads"
-              className={adTab === "tads" ? "active" : ""}
-              role="tab"
-              aria-selected={adTab === "tads"}
-              aria-controls="earn-panel-tads"
-              onClick={() => setAdTab("tads")}
-            >
-              TADS
-            </button>
-          </div>
+              {adsgramEnabled && (
+                <button
+                  id="earn-tab-adsgram"
+                  className={adTab === "adsgram" ? "active" : ""}
+                  role="tab"
+                  aria-selected={adTab === "adsgram"}
+                  aria-controls="earn-panel-adsgram"
+                  onClick={() => setAdTab("adsgram")}
+                >
+                  Adsgram
+                </button>
+              )}
+              {tadsEnabled && (
+                <button
+                  id="earn-tab-tads"
+                  className={adTab === "tads" ? "active" : ""}
+                  role="tab"
+                  aria-selected={adTab === "tads"}
+                  aria-controls="earn-panel-tads"
+                  onClick={() => setAdTab("tads")}
+                >
+                  TADS
+                </button>
+              )}
+            </div>
+          )}
 
-          {adTab === "adsgram" ? (
+          {adsgramEnabled && adTab === "adsgram" ? (
             <section
               id="earn-panel-adsgram"
               role="tabpanel"
@@ -380,7 +397,7 @@ export default function EarnRoute() {
                 ))}
               </section>
             </section>
-          ) : (
+          ) : tadsEnabled && adTab === "tads" ? (
             <section
               id="earn-panel-tads"
               role="tabpanel"
@@ -397,6 +414,10 @@ export default function EarnRoute() {
                 </p>
               )}
             </section>
+          ) : (
+            <p className="ad-unavailable" role="status">
+              Ad providers are currently paused.
+            </p>
           )}
         </div>
 

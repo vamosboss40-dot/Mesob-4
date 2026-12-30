@@ -25,6 +25,7 @@ export default createAuthPlugin({
     "/admin/deposits",
     "/admin/withdrawals",
     "/admin/redeem-codes",
+    "/admin/ad-providers",
     "/admin/broadcasts",
   ],
 });
