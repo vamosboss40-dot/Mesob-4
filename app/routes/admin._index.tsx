@@ -1,23 +1,104 @@
+import {
+  IconArrowUpRight,
+  IconCoin,
+  IconCreditCardPay,
+  IconTicket,
+} from "@tabler/icons-react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
+
+import { AdminShell, useAdminAccess } from "@/components/admin/AdminShell";
+import {
+  walletApi,
+  type DepositRequest,
+  type WithdrawalRequest,
+} from "@/lib/wallet";
 
 export function meta() {
   return [
     { title: "Admin · Mesobe Earn" },
-    { name: "description", content: "Wallet review tools" },
+    { name: "description", content: "Mesobe operations workspace" },
   ];
 }
 
 export default function AdminIndexRoute() {
+  const access = useAdminAccess();
+  const deposits = useQuery({
+    queryKey: ["admin-overview-deposits"],
+    queryFn: () =>
+      walletApi<{ deposits: DepositRequest[] }>(
+        "admin/deposits?status=pending",
+      ),
+    retry: false,
+    enabled: access.data?.isAdmin === true,
+  });
+  const withdrawals = useQuery({
+    queryKey: ["admin-overview-withdrawals"],
+    queryFn: () =>
+      walletApi<{ withdrawals: WithdrawalRequest[] }>(
+        "admin/withdrawals?status=pending",
+      ),
+    retry: false,
+    enabled: access.data?.isAdmin === true,
+  });
+
   return (
-    <main className="mesobe-app">
-      <div className="app-shell">
-        <div className="content">
-          <h1>Admin</h1>
-          <p><Link to="/admin/deposits">Deposits</Link></p>
-          <p><Link to="/admin/withdrawals">Withdrawals</Link></p>
-          <p><Link to="/admin/redeem-codes">Redeem codes</Link></p>
-        </div>
+    <AdminShell title="Operations overview">
+      <div className="admin-overview-grid">
+        <Link className="admin-overview-card" to="/admin/deposits">
+          <span className="admin-overview-icon">
+            <IconCoin size={22} />
+          </span>
+          <span className="admin-overview-copy">
+            <strong>Deposit review</strong>
+            <span>Approve or reject incoming top-ups</span>
+          </span>
+          <span className="admin-overview-count">
+            {deposits.isPending
+              ? "—"
+              : deposits.isError
+                ? "!"
+                : deposits.data.deposits.length}
+          </span>
+          <IconArrowUpRight className="admin-overview-arrow" size={19} />
+        </Link>
+        <Link className="admin-overview-card" to="/admin/withdrawals">
+          <span className="admin-overview-icon gold">
+            <IconCreditCardPay size={22} />
+          </span>
+          <span className="admin-overview-copy">
+            <strong>Withdrawal queue</strong>
+            <span>Complete payouts or refund requests</span>
+          </span>
+          <span className="admin-overview-count">
+            {withdrawals.isPending
+              ? "—"
+              : withdrawals.isError
+                ? "!"
+                : withdrawals.data.withdrawals.length}
+          </span>
+          <IconArrowUpRight className="admin-overview-arrow" size={19} />
+        </Link>
+        <Link className="admin-overview-card" to="/admin/redeem-codes">
+          <span className="admin-overview-icon purple">
+            <IconTicket size={22} />
+          </span>
+          <span className="admin-overview-copy">
+            <strong>Redeem codes</strong>
+            <span>Create and review reward codes</span>
+          </span>
+          <IconArrowUpRight className="admin-overview-arrow" size={19} />
+        </Link>
       </div>
-    </main>
+      {(deposits.isError || withdrawals.isError) && (
+        <p className="admin-overview-error" role="status">
+          Some queue counts could not be loaded. Open a section to retry.
+        </p>
+      )}
+      <div className="admin-overview-note">
+        <span className="admin-live-dot" /> Latest pending requests are ready
+        for review.
+      </div>
+    </AdminShell>
   );
 }

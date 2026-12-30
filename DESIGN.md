@@ -47,6 +47,12 @@ part of that build, not leave them as an empty template.
 - Shape language: Soft rounded cards, pill actions, and glowing circular icons.
 - Anti-references (defaults this app must not drift toward): Flat gray enterprise dashboards and stark, clinical finance interfaces.
 
+## Admin operations workspace
+
+Audience: authorized operators reviewing deposits, payouts, and redeem codes. The `/admin` route is the overview; its three existing sections remain the source of truth for review and code creation. Choose a wide responsive operations workspace with a compact navigation rail on desktop and horizontally scrollable section links on small screens, preserving Mesobe's forest, lime, and gold palette. Review queues use status filters, fast local search over the loaded records, explicit loading/error/empty states, and reason capture for rejects. Financial approval/payment actions require a confirmation dialog. Search only narrows the server's existing recent-record result; it does not imply pagination or a complete historical search.
+
+Decision log: (1) Expand the existing mobile wallet canvas: rejected because the 560px ceiling and decorative mobile layout make queue review inefficient. (2) Replace it with a neutral enterprise console: rejected because it conflicts with the app's established Mesobe identity. (3) Extend the existing routes and APIs into a responsive operations workspace: selected because it preserves access checks, business operations, and brand while improving queue clarity and speed. The separate `/api/admin/me` check gates all rendered admin data; failures remain explicit and retryable. New mutation types, desktop authentication, pagination, and destructive code-management flows are intentionally outside this UI completion.
+
 ## Required channel access
 
 Use a focused, non-dismissible dialog over the current screen when required Telegram channel membership is missing. Keep the existing forest, lime, and gold styling; list the channel links before the verify action. Show checking and retry states in place, and let the dialog scroll on narrow or short screens. Membership is checked again on app entry; an unavailable check must offer retry instead of suggesting success. A full-screen replacement was rejected because it hides the user's destination; a dismissible notice was rejected because access is required.
