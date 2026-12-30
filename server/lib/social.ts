@@ -3,8 +3,8 @@ import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { CHANNEL_JOIN_REWARD_MESOBE } from "../../shared/economics.js";
 import { getDb, schema } from "../db.js";
 import { json } from "./mesobe.js";
-import { creditReferrerCommission } from "./referrals.js";
 import { takeRateLimit } from "./rate-limit.js";
+import { creditReferrerCommission } from "./referrals.js";
 import {
   getBotId,
   getChat,
@@ -83,10 +83,7 @@ async function assertNotBlocked(telegramId: string) {
 }
 
 async function ensureWallet(tx: Tx, telegramId: string) {
-  await tx
-    .insert(mesobeWallets)
-    .values({ telegramId })
-    .onConflictDoNothing();
+  await tx.insert(mesobeWallets).values({ telegramId }).onConflictDoNothing();
 }
 
 async function writeLedger(
@@ -114,10 +111,7 @@ export function normalizeChatRef(input: string) {
     .replace(/^@/, "");
   if (/^-?\d+$/.test(cleaned)) return cleaned;
   if (/^[A-Za-z][A-Za-z0-9_]{4,}$/.test(cleaned)) return `@${cleaned}`;
-  throw new SocialError(
-    "Enter a channel @username or numeric chat ID.",
-    400,
-  );
+  throw new SocialError("Enter a channel @username or numeric chat ID.", 400);
 }
 
 async function statusOrNull(chatId: string, userId: string) {
@@ -186,13 +180,21 @@ export async function createCampaign(
     );
   });
   if (!CHAT_TYPES.includes(chat.type)) {
-    throw new SocialError("Only channels and groups can be used for tasks.", 400);
+    throw new SocialError(
+      "Only channels and groups can be used for tasks.",
+      400,
+    );
   }
 
   const chatId = String(chat.id);
-  const botId = String(await getBotId().catch(() => {
-    throw new SocialError("Telegram is unavailable. Try again in a moment.", 502);
-  }));
+  const botId = String(
+    await getBotId().catch(() => {
+      throw new SocialError(
+        "Telegram is unavailable. Try again in a moment.",
+        502,
+      );
+    }),
+  );
   if ((await statusOrNull(chatId, botId)) !== "administrator") {
     throw new SocialError(
       "Make the bot an admin of the channel before creating a task.",
@@ -232,7 +234,10 @@ export async function fundCampaign(owner: string, id: string) {
       .select()
       .from(socialCampaigns)
       .where(
-        and(eq(socialCampaigns.id, id), eq(socialCampaigns.ownerTelegramId, owner)),
+        and(
+          eq(socialCampaigns.id, id),
+          eq(socialCampaigns.ownerTelegramId, owner),
+        ),
       );
     if (!campaign) throw new SocialError("Campaign not found.", 404);
 
@@ -250,7 +255,9 @@ export async function fundCampaign(owner: string, id: string) {
         feeAmount: fee,
         updatedAt: now,
       })
-      .where(and(eq(socialCampaigns.id, id), eq(socialCampaigns.status, "draft")))
+      .where(
+        and(eq(socialCampaigns.id, id), eq(socialCampaigns.status, "draft")),
+      )
       .returning();
     if (!funded) throw new SocialError("This campaign is already funded.", 409);
 
@@ -315,7 +322,10 @@ export async function changeCampaignStatus(
     )
     .returning();
   if (!campaign) {
-    throw new SocialError("That action is not available for this campaign.", 409);
+    throw new SocialError(
+      "That action is not available for this campaign.",
+      409,
+    );
   }
   return campaign;
 }
@@ -333,7 +343,10 @@ export async function claimRefund(owner: string, id: string) {
       );
     if (!campaign) throw new SocialError("Campaign not found.", 404);
     if (!["completed", "cancelled"].includes(campaign.status)) {
-      throw new SocialError("Refunds open when the task completes or is cancelled.", 409);
+      throw new SocialError(
+        "Refunds open when the task completes or is cancelled.",
+        409,
+      );
     }
 
     const amount = campaign.escrowRemaining;
@@ -546,13 +559,73 @@ export async function claimJoinReward(telegramId: string, id: string) {
         source: "telegram_join",
         amount: reward,
       });
-      await creditReferrerCommission(tx, telegramId, reward, `social:${claimId}`);
+      await creditReferrerCommission(
+        tx,
+        telegramId,
+        reward,
+        `social:${claimId}`,
+      );
     });
   } catch (error) {
     if (error instanceof Skip) return { credited: false, reason: error.reason };
     throw error;
   }
   return { credited: true, reward };
+}
+
+export async function verifyJoinTask(telegramId: string, id: string) {
+  await assertNotBlocked(telegramId);
+  const slot = await takeRateLimit(
+    `verify:${telegramId}`,
+    VERIFY_LIMIT,
+    VERIFY_WINDOW_MS,
+  );
+  if (!slot.allowed) {
+    throw new SocialError(
+      "Too many checks. Wait a minute and try again.",
+      429,
+      slot.retryAfterSec,
+    );
+  }
+
+  const [campaign] = await getDb()
+    .select()
+    .from(socialCampaigns)
+    .where(eq(socialCampaigns.id, id));
+  if (!campaign || campaign.status !== "active") {
+    throw new SocialError("This task is not available.", 409);
+  }
+  if (campaign.ownerTelegramId === telegramId) {
+    throw new SocialError("You cannot complete your own task.", 400);
+  }
+  if (campaign.escrowRemaining < campaign.rewardPerJoin) {
+    throw new SocialError("This task has no reward left.", 409);
+  }
+
+  const [existing] = await getDb()
+    .select({ id: socialTaskClaims.id })
+    .from(socialTaskClaims)
+    .where(
+      and(
+        eq(socialTaskClaims.campaignId, id),
+        eq(socialTaskClaims.telegramId, telegramId),
+      ),
+    );
+  if (existing) return { verified: false, reason: "already_claimed" };
+  if (campaign.kind === "bot") return { verified: true, selfReported: true };
+
+  let memberStatus: string;
+  try {
+    memberStatus = await getChatMemberStatus(campaign.chatId!, telegramId);
+  } catch {
+    throw new SocialError(
+      "Could not check the channel right now. Try again in a moment.",
+      502,
+    );
+  }
+  return JOIN_ROLES.includes(memberStatus)
+    ? { verified: true, selfReported: false }
+    : { verified: false, reason: "not_member" };
 }
 
 export async function reportCampaign(

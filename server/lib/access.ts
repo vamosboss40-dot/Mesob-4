@@ -38,10 +38,10 @@ export async function getAccessStatus(telegramId: string) {
   if (channels.length === 0) {
     return { required: false, verified: true, channels: [] };
   }
-  const gate = await ensureGate(telegramId);
+  const { verified } = await verifyAccess(telegramId);
   return {
     required: true,
-    verified: gate.verifiedAt !== null,
+    verified,
     channels: channels.map(({ username, url }) => ({ username, url })),
   };
 }
@@ -64,7 +64,13 @@ export async function verifyAccess(telegramId: string) {
     }
     if (!JOIN_ROLES.includes(status)) missing.push(channel.username);
   }
-  if (missing.length > 0) return { verified: false, missing };
+  if (missing.length > 0) {
+    await getDb()
+      .update(accessGates)
+      .set({ verifiedAt: null })
+      .where(eq(accessGates.telegramId, telegramId));
+    return { verified: false, missing };
+  }
 
   await getDb()
     .update(accessGates)

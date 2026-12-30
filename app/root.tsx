@@ -68,6 +68,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="apple-touch-icon" href={appPath("/icon-180.svg")} />
         {/* Must run before routing drops the launch data from the URL. */}
         <script src={TELEGRAM_SDK} />
+        <script
+          src="https://w.tads.me/widget.js"
+          data-app="app_fWZWr9bTETF1K0AS"
+        />
         <Meta />
         <Links />
       </head>
@@ -91,7 +95,19 @@ function DbSyncSetup() {
 }
 
 // Keep in sync with workspaceAppPublicPaths in server/plugins/auth.ts.
-const PUBLIC_PATHS = ["/", "/tasks", "/earn", "/refer", "/profile", "/admin", "/admin/deposits", "/admin/withdrawals", "/admin/redeem-codes"];
+const PUBLIC_PATHS = [
+  "/",
+  "/tasks",
+  "/earn",
+  "/refer",
+  "/profile",
+  "/admin",
+  "/admin/deposits",
+  "/admin/withdrawals",
+  "/admin/redeem-codes",
+  "/admin/ad-providers",
+  "/admin/broadcasts",
+];
 
 export default function Root() {
   const isPublicPath = PUBLIC_PATHS.includes(useLocation().pathname);
@@ -99,7 +115,9 @@ export default function Root() {
   useEffect(initTelegramMiniApp, []);
   return (
     <AppToolkitProvider>
-      <AppProviders queryClient={queryClient} i18n={{ catalog: i18nCatalog }}
+      <AppProviders
+        queryClient={queryClient}
+        i18n={{ catalog: i18nCatalog }}
         isPublicPath={isPublicPath}
       >
         {!isPublicPath && <DbSyncSetup />}

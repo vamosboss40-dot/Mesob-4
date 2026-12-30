@@ -10,6 +10,7 @@ declare global {
         initData: string;
         ready(): void;
         expand(): void;
+        openTelegramLink(url: string): void;
         isVersionAtLeast(version: string): boolean;
         setHeaderColor(color: string): void;
         setBackgroundColor(color: string): void;

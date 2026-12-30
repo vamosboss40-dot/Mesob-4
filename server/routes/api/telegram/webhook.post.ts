@@ -1,7 +1,10 @@
 import { defineEventHandler, getHeader, readBody } from "h3";
 
+import { getDb, schema } from "../../../db.js";
 import { json, safeEqual } from "../../../lib/mesobe.js";
 import { recordReferral } from "../../../lib/referrals.js";
+
+const { telegramBotUsers } = schema;
 
 type TelegramUpdate = {
   message?: {
@@ -36,7 +39,9 @@ const WELCOME_PHOTO_URL =
 async function sendWelcome(chatId: number, miniAppUrl: string) {
   const botToken = process.env.TELEGRAM_BOT_TOKEN; // config-ok: deploy secret
   if (!botToken) {
-    console.error("[telegram] TELEGRAM_BOT_TOKEN is not set; cannot reply to /start");
+    console.error(
+      "[telegram] TELEGRAM_BOT_TOKEN is not set; cannot reply to /start",
+    );
     return;
   }
 
@@ -71,13 +76,26 @@ export default defineEventHandler(async (event) => {
   const header = getHeader(event, "x-telegram-bot-api-secret-token") ?? "";
   if (!safeEqual(header, secret)) return json({ error: "Forbidden." }, 403);
 
-  const update = ((await readBody<TelegramUpdate>(event)) ?? {}) as TelegramUpdate;
+  const update = ((await readBody<TelegramUpdate>(event)) ??
+    {}) as TelegramUpdate;
   const text = update.message?.text?.trim() ?? "";
 
   // Always answer 200 once authenticated so Telegram does not retry the update.
   if (update.message && /^\/start(@\S+)?(\s|$)/.test(text)) {
     const referrer = REFERRAL_START.exec(text)?.[1];
     const inviteeId = update.message.from?.id;
+    if (inviteeId) {
+      await getDb()
+        .insert(telegramBotUsers)
+        .values({ telegramId: String(inviteeId), startedAt: Date.now() })
+        .onConflictDoUpdate({
+          target: telegramBotUsers.telegramId,
+          set: { blockedAt: null },
+        })
+        .catch((error) =>
+          console.error("[telegram] record bot start failed:", error),
+        );
+    }
     if (referrer && inviteeId) {
       await recordReferral(String(inviteeId), referrer).catch((error) =>
         console.error("[telegram] recordReferral failed:", error),
@@ -91,7 +109,9 @@ export default defineEventHandler(async (event) => {
         console.error("[telegram] sendMessage request error:", error),
       );
     } else {
-      console.error("[telegram] No TELEGRAM_MINI_APP_URL or RENDER_EXTERNAL_URL; cannot reply to /start");
+      console.error(
+        "[telegram] No TELEGRAM_MINI_APP_URL or RENDER_EXTERNAL_URL; cannot reply to /start",
+      );
     }
   }
 

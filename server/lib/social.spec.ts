@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({
@@ -37,6 +37,7 @@ const {
   fundCampaign,
   changeCampaignStatus,
   reportCampaign,
+  verifyJoinTask,
 } = await import("./social.js");
 const { schema } = await import("../db.js");
 const { mesobeWallets, rewardEvents, socialCampaigns, socialTaskClaims } =
@@ -64,7 +65,9 @@ describe("social campaign escrow", () => {
     const instance = drizzle(client, { schema });
     await migrate(instance, { migrationsFolder: "./drizzle/migrations" });
     hoisted.db = instance;
-    await instance.insert(mesobeWallets).values({ telegramId: OWNER, balance: 1000 });
+    await instance
+      .insert(mesobeWallets)
+      .values({ telegramId: OWNER, balance: 1000 });
     hoisted.statuses.set("-1001:999", "administrator");
     hoisted.statuses.set("-1001:111", "creator");
     hoisted.statuses.set("-1001:222", "member");
@@ -98,20 +101,28 @@ describe("social campaign escrow", () => {
       .from(socialCampaigns)
       .where(eq(socialCampaigns.ownerTelegramId, OWNER));
 
+    expect(await verifyJoinTask(MEMBER_A, campaign!.id)).toEqual({
+      verified: true,
+      selfReported: false,
+    });
+    hoisted.statuses.set("-1001:444", "left");
+    expect(await verifyJoinTask("444", campaign!.id)).toEqual({
+      verified: false,
+      reason: "not_member",
+    });
+
     expect(await claimJoinReward(MEMBER_B, campaign!.id)).toEqual({
       credited: true,
       reward: 27,
-    });
-    hoisted.statuses.set("-1001:444", "left");
-    expect(await claimJoinReward("444", campaign!.id)).toEqual({
-      credited: false,
-      reason: "not_member",
     });
     expect(await claimJoinReward(MEMBER_B, campaign!.id)).toEqual({
       credited: false,
       reason: "already_claimed",
     });
-
+    expect(await claimJoinReward("444", campaign!.id)).toEqual({
+      credited: false,
+      reason: "not_member",
+    });
     const [after] = await db()
       .select()
       .from(socialCampaigns)

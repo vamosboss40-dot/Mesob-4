@@ -4,6 +4,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   index,
   integer,
   pgTable,
@@ -264,6 +265,16 @@ export const dailyBonusClaims = pgTable(
   (table) => [primaryKey({ columns: [table.telegramId, table.day] })],
 );
 
+export const dailyBonusAdViews = pgTable(
+  "daily_bonus_ad_views",
+  {
+    telegramId: text("telegram_id").notNull(),
+    day: text("day").notNull(),
+    completedAt: bigint("completed_at", { mode: "number" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.telegramId, table.day] })],
+);
+
 export const spinDays = pgTable(
   "spin_days",
   {
@@ -295,4 +306,59 @@ export const accessGates = pgTable("access_gates", {
   telegramId: text("telegram_id").primaryKey(),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   verifiedAt: bigint("verified_at", { mode: "number" }),
+});
+
+export const telegramBotUsers = pgTable("telegram_bot_users", {
+  telegramId: text("telegram_id").primaryKey(),
+  startedAt: bigint("started_at", { mode: "number" }).notNull(),
+  blockedAt: bigint("blocked_at", { mode: "number" }),
+});
+
+export const telegramBroadcasts = pgTable(
+  "telegram_broadcasts",
+  {
+    id: text("id").primaryKey(),
+    message: text("message").notNull(),
+    imageUrl: text("image_url"),
+    createdBy: text("created_by").notNull(),
+    createdAt: bigint("created_at", { mode: "number" }).notNull(),
+    completedAt: bigint("completed_at", { mode: "number" }),
+  },
+  (table) => [index("telegram_broadcasts_created_idx").on(table.createdAt)],
+);
+
+export const telegramBroadcastDeliveries = pgTable(
+  "telegram_broadcast_deliveries",
+  {
+    id: text("id").primaryKey(),
+    broadcastId: text("broadcast_id")
+      .notNull()
+      .references(() => telegramBroadcasts.id, { onDelete: "cascade" }),
+    telegramId: text("telegram_id")
+      .notNull()
+      .references(() => telegramBotUsers.telegramId, { onDelete: "cascade" }),
+    status: text("status").notNull().default("queued"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    queuedAt: bigint("queued_at", { mode: "number" }).notNull(),
+    sentAt: bigint("sent_at", { mode: "number" }),
+  },
+  (table) => [
+    uniqueIndex("telegram_broadcast_delivery_target_idx").on(
+      table.broadcastId,
+      table.telegramId,
+    ),
+    index("telegram_broadcast_delivery_status_idx").on(
+      table.broadcastId,
+      table.status,
+      table.queuedAt,
+    ),
+  ],
+);
+
+export const adProviderSettings = pgTable("ad_provider_settings", {
+  provider: text("provider").primaryKey(),
+  enabled: boolean("enabled").notNull().default(true),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+  updatedBy: text("updated_by").notNull(),
 });

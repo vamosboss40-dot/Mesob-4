@@ -7,27 +7,20 @@ import {
   BOX_MIN_MESOBE,
   BOX_REFERRALS_REQUIRED,
   GamesStatus,
-  SPIN_ADS_PER_SPIN,
   SPIN_DAILY_MAX,
   SPIN_REWARD_MESOBE,
   utcDayKey,
 } from "../../shared/games.js";
 import { getDb, schema } from "../db.js";
-import { spinUnlocksToday } from "./mesobe.js";
 import { creditReferrerCommission } from "./referrals.js";
-import {
-  ensureWallet,
-  WalletError,
-  writeLedger,
-} from "./wallet.js";
+import { ensureWallet, WalletError, writeLedger } from "./wallet.js";
 
 const { luckyBoxOpens, mesobeWallets, referrals, spinDays } = schema;
 
 type Executor = Pick<ReturnType<typeof getDb>, "select">;
 
-function spinsAvailable(unlockViews: number, spinsUsed: number) {
-  const unlocked = Math.min(SPIN_DAILY_MAX, Math.floor(unlockViews / SPIN_ADS_PER_SPIN));
-  return Math.max(0, unlocked - spinsUsed);
+function spinsAvailable(spinsUsed: number) {
+  return Math.max(0, SPIN_DAILY_MAX - spinsUsed);
 }
 
 async function qualifiedReferrals(telegramId: string, db: Executor = getDb()) {
@@ -59,7 +52,6 @@ export async function getGamesStatus(telegramId: string): Promise<GamesStatus> {
     .select()
     .from(spinDays)
     .where(and(eq(spinDays.telegramId, telegramId), eq(spinDays.day, day)));
-  const unlockViews = await spinUnlocksToday(telegramId, now);
   const spinsUsed = spinDay?.spinsUsed ?? 0;
 
   const referralsQualified = await qualifiedReferrals(telegramId);
@@ -67,15 +59,16 @@ export async function getGamesStatus(telegramId: string): Promise<GamesStatus> {
 
   return {
     spin: {
-      spinsAvailable: spinsAvailable(unlockViews, spinsUsed),
+      spinsAvailable: spinsAvailable(spinsUsed),
       spinsUsed,
       dailyMax: SPIN_DAILY_MAX,
-      unlockViews,
-      adsPerSpin: SPIN_ADS_PER_SPIN,
       reward: SPIN_REWARD_MESOBE,
     },
     box: {
-      available: Math.max(0, Math.floor(referralsQualified / BOX_REFERRALS_REQUIRED) - opened),
+      available: Math.max(
+        0,
+        Math.floor(referralsQualified / BOX_REFERRALS_REQUIRED) - opened,
+      ),
       opened,
       referralsQualified,
       referralsRequired: BOX_REFERRALS_REQUIRED,
@@ -88,8 +81,6 @@ export async function getGamesStatus(telegramId: string): Promise<GamesStatus> {
 export async function spinWheel(telegramId: string) {
   const now = Date.now();
   const day = utcDayKey(now);
-  const unlockViews = await spinUnlocksToday(telegramId, now);
-
   return getDb().transaction(async (tx) => {
     await tx
       .insert(spinDays)
@@ -100,8 +91,8 @@ export async function spinWheel(telegramId: string) {
       .from(spinDays)
       .where(and(eq(spinDays.telegramId, telegramId), eq(spinDays.day, day)))
       .for("update");
-    if (spinsAvailable(unlockViews, row!.spinsUsed) <= 0) {
-      throw new WalletError("No spins available. Watch ads to unlock one.", 409);
+    if (spinsAvailable(row!.spinsUsed) <= 0) {
+      throw new WalletError("No spins available today.", 409);
     }
 
     const spinNumber = row!.spinsUsed + 1;
@@ -122,7 +113,12 @@ export async function spinWheel(telegramId: string) {
       currency: "MESOBE",
       amount: SPIN_REWARD_MESOBE,
     });
-    await creditReferrerCommission(tx, telegramId, SPIN_REWARD_MESOBE, `spin:${telegramId}:${day}:${spinNumber}`);
+    await creditReferrerCommission(
+      tx,
+      telegramId,
+      SPIN_REWARD_MESOBE,
+      `spin:${telegramId}:${day}:${spinNumber}`,
+    );
     return { credited: SPIN_REWARD_MESOBE };
   });
 }
@@ -162,7 +158,12 @@ export async function openLuckyBox(telegramId: string) {
       currency: "MESOBE",
       amount,
     });
-    await creditReferrerCommission(tx, telegramId, amount, `lucky:${telegramId}:${boxNumber}`);
+    await creditReferrerCommission(
+      tx,
+      telegramId,
+      amount,
+      `lucky:${telegramId}:${boxNumber}`,
+    );
     return { credited: amount };
   });
 }
