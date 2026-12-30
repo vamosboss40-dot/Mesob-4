@@ -21,8 +21,6 @@ export interface GamesStatus {
     spinsAvailable: number;
     spinsUsed: number;
     dailyMax: number;
-    unlockViews: number;
-    adsPerSpin: number;
     reward: number;
   };
   box: {

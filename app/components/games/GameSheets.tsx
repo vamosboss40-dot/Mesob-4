@@ -2,11 +2,8 @@ import { IconGift, IconX } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { showAd } from "@/lib/adsgram";
-import { mesobeApi, useMesobeStatus } from "@/lib/mesobe";
 import { walletApi } from "@/lib/wallet";
 
-import type { MesobeStatus } from "../../../shared/adsgram";
 import { REFERRAL_QUALIFY_ADS } from "../../../shared/economics";
 import type { GamesStatus } from "../../../shared/games";
 
@@ -39,25 +36,14 @@ function sleep(ms: number) {
 export function SpinSheet({ open, onClose, notify }: SheetProps) {
   const queryClient = useQueryClient();
   const games = useGamesStatus().data;
-  const status = useMesobeStatus().data;
-  const adsgramEnabled = status?.adProviders.adsgram ?? false;
   const [angle, setAngle] = useState(0);
   const [spinning, setSpinning] = useState(false);
-  const [watching, setWatching] = useState(false);
 
   if (!open) return null;
 
   const spin = games?.spin;
-  const unlockedToday = spin
-    ? spin.unlockViews >= spin.dailyMax * spin.adsPerSpin
-    : false;
-  const adsIntoNextSpin = spin ? spin.unlockViews % spin.adsPerSpin : 0;
-
   async function refreshAll() {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["games-status"] }),
-      queryClient.invalidateQueries({ queryKey: ["mesobe-status"] }),
-    ]);
+    await queryClient.invalidateQueries({ queryKey: ["games-status"] });
   }
 
   async function spinWheel() {
@@ -75,47 +61,6 @@ export function SpinSheet({ open, onClose, notify }: SheetProps) {
       notify((failure as Error).message);
     } finally {
       setSpinning(false);
-    }
-  }
-
-  async function watchUnlockAd() {
-    if (watching || !status || !adsgramEnabled) return;
-    const blockId = status.offers.spin.blockId;
-    if (!blockId) {
-      notify("Spin ads are not set up yet.");
-      return;
-    }
-    setWatching(true);
-    let sessionId: string | undefined;
-    try {
-      ({ sessionId } = await mesobeApi<{ sessionId: string }>("session", {
-        adType: "spin",
-      }));
-      try {
-        await showAd(blockId, status.debug);
-      } catch {
-        await mesobeApi("session", { cancelSessionId: sessionId });
-        notify("No ad was completed, so no spin unlocked.");
-        return;
-      }
-      if (status.debug) await mesobeApi("confirm", { adType: "spin" });
-      for (let attempt = 0; attempt < 8; attempt++) {
-        const next = await mesobeApi<MesobeStatus>(
-          `status?sessionId=${sessionId}`,
-        );
-        if (next.sessionStatus === "credited") {
-          await refreshAll();
-          notify("Ad watched. Spin progress updated.");
-          return;
-        }
-        await sleep(2000);
-      }
-      await refreshAll();
-      notify("Ad not confirmed yet. Check again shortly.");
-    } catch (failure) {
-      notify((failure as Error).message);
-    } finally {
-      setWatching(false);
     }
   }
 
@@ -169,27 +114,6 @@ export function SpinSheet({ open, onClose, notify }: SheetProps) {
         >
           {spinning ? "Spinning…" : "Spin"}
         </button>
-
-        <div className="unlock-box">
-          <p>
-            {!adsgramEnabled
-              ? "Adsgram is currently disabled."
-              : unlockedToday
-                ? "All spins unlocked for today."
-                : `Watch ${spin?.adsPerSpin ?? 2} ads for 1 spin · ${adsIntoNextSpin}/${spin?.adsPerSpin ?? 2} watched · no MESOBE reward`}
-          </p>
-          <button
-            className="primary-button"
-            disabled={unlockedToday || watching || !adsgramEnabled}
-            onClick={watchUnlockAd}
-          >
-            {watching
-              ? "Loading…"
-              : adsgramEnabled
-                ? "Watch ads to unlock"
-                : "Ads disabled"}
-          </button>
-        </div>
       </div>
     </div>
   );
