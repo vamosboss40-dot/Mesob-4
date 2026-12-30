@@ -399,6 +399,24 @@
 .tads-widget-container { min-height: 100px; }
 .tads-error { margin-top: 12px !important; }
 .tads-retry { margin-top: 12px; }
+.social-task-card { min-height: 66px; gap: 8px; padding: 8px 10px; border-radius: 13px; }
+.social-task-copy { min-width: 0; flex: 1 1 auto; display: flex; align-items: center; gap: 7px; overflow: hidden; }
+.social-task-copy h4 { min-width: 0; overflow: hidden; margin: 0; color: #f0f5ec; font-size: 14px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.social-task-copy .task-reward { flex: 0 0 auto; gap: 2px; padding: 3px 6px; font-size: 11px; }
+.social-task-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; }
+.social-task-button { min-width: 0; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; padding: 0 9px; border: 0; border-radius: 20px; color: #142608; background: linear-gradient(110deg, #bcf451, #69d733); font-size: 12px; font-weight: 800; line-height: 1; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.social-task-button:disabled { opacity: .58; cursor: default; }
+.social-task-join { color: #e6f4de; border: 1px solid #2b592e; background: #0d2d16; }
+.social-task-verify { color: #f1d447; border: 1px solid #584f1d; background: #2a2a12; }
+.social-task-claim { color: #102608; }
+.social-task-claimed { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; color: #a5e64a; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.social-task-report { position: relative; flex: 0 0 auto; }
+.social-task-report summary { width: 30px; height: 34px; display: grid; place-items: center; border-radius: 10px; color: #9aac96; cursor: pointer; list-style: none; }
+.social-task-report summary::-webkit-details-marker { display: none; }
+.social-task-report-menu { position: absolute; z-index: 6; top: calc(100% + 6px); right: 0; width: 180px; display: grid; gap: 8px; padding: 10px; border: 1px solid #26472a; border-radius: 12px; background: #07190c; box-shadow: 0 8px 22px #000a; }
+.social-task-report-menu label { display: grid; gap: 4px; color: #a9bca5; font-size: 11px; }
+.social-task-report-menu select { min-height: 34px; padding: 0 7px; border: 1px solid #24442a; border-radius: 8px; color: #f0f5ec; background: #0b2310; }
+@media (max-width: 360px) { .social-task-card { gap: 5px; padding-inline: 7px; }.social-task-copy { gap: 4px; }.social-task-copy h4 { font-size: 12px; }.social-task-copy .task-reward { font-size: 10px; }.social-task-actions { gap: 3px; }.social-task-button { min-height: 34px; padding-inline: 7px; font-size: 11px; }.social-task-report summary { width: 25px; } }
 .adsgram-task .adsgram-task-button { min-width: 100px; display: flex; align-items: center; justify-content: center; }
 .ad-fallback { margin-top: 12px; text-align: center; color: #9aac96; font-size: 14px; }
 .ad-fallback p { margin: 0 0 10px; }
