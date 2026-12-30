@@ -222,12 +222,12 @@ export default function HomeRoute() {
                 <h2>Weekly Challenge</h2>
                 <p>Top 10 Ads + Top 10 Referrals</p>
               </div>
-              <span className="pool">ETB 6 pool</span>
+              <span className="pool">ETB 0 pool</span>
             </div>
             <p className="challenge-copy">
-              ETB 3 per leaderboard · rank prizes credited to your wallet.
+              ETB 0 per leaderboard · prizes are coming soon.
             </p>
-            <div className="waiting">Waiting for admin to start</div>
+            <div className="waiting">Coming soon</div>
             <button
               className="primary-button"
               onClick={() => comingSoon("Rankings & prizes")}
