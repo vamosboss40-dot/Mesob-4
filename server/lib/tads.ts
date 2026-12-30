@@ -7,7 +7,11 @@ import { creditReferrerCommission } from "./referrals.js";
 
 const { mesobeWallets, rewardEvents } = schema;
 
-export async function creditTadsReward(telegramId: string, eventKey: string) {
+export async function creditTadsReward(
+  telegramId: string,
+  eventKey: string,
+  placement = "14890",
+) {
   if (!(await isAdProviderEnabled("tads"))) {
     return { credited: false, reason: "provider_disabled" };
   }
@@ -19,7 +23,7 @@ export async function creditTadsReward(telegramId: string, eventKey: string) {
         id: crypto.randomUUID(),
         eventKey,
         telegramId,
-        adType: "tads",
+        adType: placement === "14897" ? "tads-static-14897" : "tads",
         source: "tads",
         amount: MESOBE_PER_AD,
         createdAt: Date.now(),

@@ -51,13 +51,14 @@ export default defineEventHandler(async (event) => {
     return json({ error: "Invalid TADS webhook body." }, 400);
   }
   const parsed = payloadSchema.safeParse(parsedBody);
-  if (!parsed.success || parsed.data.widget_id !== "14890") {
+  if (!parsed.success || !["14890", "14897"].includes(parsed.data.widget_id)) {
     return json({ error: "Invalid TADS reward payload." }, 400);
   }
 
   const result = await creditTadsReward(
     parsed.data.telegram_id,
-    `tads:${providedSignature.toLowerCase()}`,
+    `tads:${parsed.data.widget_id}:${providedSignature.toLowerCase()}`,
+    parsed.data.widget_id,
   );
   return json({ ok: true, ...result });
 });

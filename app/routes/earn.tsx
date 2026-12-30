@@ -22,8 +22,14 @@ import { mesobeApi, useMesobeStatus } from "@/lib/mesobe";
 import type { AdType, MesobeStatus } from "../../shared/adsgram";
 import { MESOBE_PER_AD } from "../../shared/economics";
 
-type TadsController = {
+type TadsFullscreenController = {
   showAd(): Promise<unknown>;
+};
+
+type TadsStaticController = {
+  loadAd(): Promise<unknown>;
+  showAd(): Promise<unknown>;
+  destroy?(): void;
 };
 
 type TadsSdk = {
@@ -33,7 +39,13 @@ type TadsSdk = {
       type: "FULLSCREEN_REWARDED";
       onAdsNotFound: () => void;
       onShowReward: (adId: unknown) => void;
-    }): Promise<TadsController>;
+    }): Promise<TadsFullscreenController>;
+    init(options: {
+      placement: number;
+      type: "STATIC";
+      onAdsNotFound: () => void;
+      onClickReward: (adId: unknown) => void;
+    }): Promise<TadsStaticController>;
   };
 };
 
@@ -95,10 +107,14 @@ export default function EarnRoute() {
   const [tadsMessage, setTadsMessage] = useState("");
   const [tadsLoading, setTadsLoading] = useState(false);
   const [tadsShowing, setTadsShowing] = useState(false);
-  const [tadsController, setTadsController] = useState<TadsController | null>(
-    null,
-  );
+  const [tadsController, setTadsController] =
+    useState<TadsFullscreenController | null>(null);
   const [tadsAttempt, setTadsAttempt] = useState(0);
+  const [staticTadsState, setStaticTadsState] = useState<
+    "loading" | "ready" | "empty" | "error"
+  >("loading");
+  const [staticTadsMessage, setStaticTadsMessage] = useState("");
+  const [staticTadsAttempt, setStaticTadsAttempt] = useState(0);
   const tadsRewardShown = useRef(false);
   const [now, setNow] = useState(0);
   // A ref locks synchronously, so a double tap cannot pass before re-render.
@@ -201,6 +217,90 @@ export default function EarnRoute() {
       setTadsController(null);
     };
   }, [adTab, statusLoaded, tadsAttempt, tadsEnabled]);
+
+  useEffect(() => {
+    if (adTab !== "tads" || !tadsEnabled || !statusLoaded) return;
+    let mounted = true;
+    let noFill = false;
+    let controller: TadsStaticController | undefined;
+    setStaticTadsState("loading");
+    setStaticTadsMessage("Loading sponsored text and graphic…");
+
+    async function loadStaticTadsAd() {
+      try {
+        await waitForPaint();
+        const container = document.getElementById("tads-container-14897");
+        if (
+          !container?.isConnected ||
+          container.getClientRects().length === 0
+        ) {
+          throw new Error("The active TADS static placement is not visible.");
+        }
+
+        const sdk = await waitForTadsSdk();
+        if (!mounted) return;
+        tadsLog("initializing STATIC placement 14897");
+        controller = await sdk.ads.init({
+          placement: 14897,
+          type: "STATIC",
+          onAdsNotFound: () => {
+            noFill = true;
+            tadsLog("no-fill: STATIC placement 14897 has no ad");
+            if (mounted) {
+              setStaticTadsState("empty");
+              setStaticTadsMessage(
+                "No sponsored content is available right now.",
+              );
+            }
+          },
+          onClickReward: (adId) => {
+            tadsLog(
+              "STATIC click reward is pending signed webhook confirmation",
+              {
+                adId,
+                placement: 14897,
+              },
+            );
+            if (mounted) {
+              setStaticTadsMessage(
+                `Click recorded. +${MESOBE_PER_AD} MESOBE is pending TADS confirmation.`,
+              );
+            }
+          },
+        });
+        if (!mounted || noFill) {
+          controller.destroy?.();
+          return;
+        }
+        await controller.loadAd();
+        if (!mounted || noFill) return;
+        await controller.showAd();
+        if (mounted && !noFill) {
+          setStaticTadsState("ready");
+          setStaticTadsMessage(
+            "Sponsored content is ready. Rewards are confirmed by TADS.",
+          );
+        }
+      } catch (failure) {
+        tadsLog("STATIC placement 14897 load error", failure);
+        if (mounted && !noFill) {
+          setStaticTadsState("error");
+          setStaticTadsMessage(
+            failure instanceof Error
+              ? `Sponsored content could not load: ${failure.message}`
+              : "Sponsored content could not load. Please try again.",
+          );
+        }
+      }
+    }
+
+    void loadStaticTadsAd();
+    return () => {
+      mounted = false;
+      controller?.destroy?.();
+      document.getElementById("tads-container-14897")?.replaceChildren();
+    };
+  }, [adTab, statusLoaded, staticTadsAttempt, tadsEnabled]);
 
   async function showTadsAd() {
     if (!tadsController || tadsShowing) return;
@@ -561,9 +661,46 @@ export default function EarnRoute() {
                   type="button"
                   onClick={() => setTadsAttempt((attempt) => attempt + 1)}
                 >
-                  Retry TADS ads
+                  Retry fullscreen ad
                 </button>
               )}
+
+              <article
+                className="tads-static-card"
+                aria-label="Sponsored content"
+              >
+                <div className="tads-static-heading">
+                  <span>Sponsored</span>
+                  <span className="tads-static-tag">TADS · STATIC</span>
+                </div>
+                {staticTadsState !== "empty" && (
+                  <div
+                    id="tads-container-14897"
+                    className="tads-static-container"
+                    aria-busy={staticTadsState === "loading"}
+                  />
+                )}
+                {staticTadsMessage && (
+                  <p
+                    className={`tads-static-message${staticTadsState === "error" ? " is-error" : ""}`}
+                    role="status"
+                  >
+                    {staticTadsMessage}
+                  </p>
+                )}
+                {(staticTadsState === "empty" ||
+                  staticTadsState === "error") && (
+                  <button
+                    className="tads-static-retry"
+                    type="button"
+                    onClick={() =>
+                      setStaticTadsAttempt((attempt) => attempt + 1)
+                    }
+                  >
+                    Retry sponsored content
+                  </button>
+                )}
+              </article>
             </section>
           ) : (
             <p className="ad-unavailable" role="status">

@@ -56,7 +56,8 @@ describe("POST /api/tads/webhook", () => {
     });
     expect(creditTadsReward).toHaveBeenCalledExactlyOnceWith(
       "445566",
-      `tads:${hmac(validBody)}`,
+      `tads:14890:${hmac(validBody)}`,
+      "14890",
     );
   });
 
@@ -92,7 +93,21 @@ describe("POST /api/tads/webhook", () => {
     expect(response.status).toBe(200);
     expect(creditTadsReward).toHaveBeenCalledExactlyOnceWith(
       "445566",
-      `tads:${digest}`,
+      `tads:14890:${digest}`,
+      "14890",
+    );
+  });
+
+  it("credits STATIC placement 14897 under a distinct placement key", async () => {
+    const body = JSON.stringify({ telegram_id: "445566", widget_id: "14897" });
+    const digest = hmac(body);
+    const response = await post(body, sign(body));
+
+    expect(response.status).toBe(200);
+    expect(creditTadsReward).toHaveBeenCalledExactlyOnceWith(
+      "445566",
+      `tads:14897:${digest}`,
+      "14897",
     );
   });
 
