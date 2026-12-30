@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconLock } from "@tabler/icons-react";
 import { useState, type ReactNode } from "react";
 
+import { Dialog, DialogDescription, DialogPopup, DialogTitle } from "@/components/ui/base-ui";
 import { getTelegramInitData } from "@/lib/telegram";
 
 interface AccessStatus {
@@ -40,40 +41,67 @@ export function JoinGate({ children }: { children: ReactNode }) {
       setMissing(result.missing);
       if (result.verified) {
         setMessage("");
-        void queryClient.invalidateQueries({ queryKey: ["access-status"] });
+        queryClient.setQueryData<AccessStatus>(["access-status"], (current) =>
+          current ? { ...current, verified: true } : current,
+        );
       } else {
-        setMessage("Join the channels below, then check again.");
+        setMessage("Join the channels below, then verify again.");
       }
     },
     onError: (error: Error) => setMessage(error.message),
   });
 
   if (status.isPending) return null;
-  if (status.isError || !status.data.required || status.data.verified) {
-    return <>{children}</>;
-  }
+  if (status.isError && !getTelegramInitData()) return <>{children}</>;
 
+  const open = status.isError || (!!status.data?.required && !status.data.verified);
   return (
-    <main className="join-gate">
-      <div className="join-gate-card">
-        <span className="join-gate-icon"><IconLock size={26} /></span>
-        <h2>Join to continue</h2>
-        <p>Join these channels to unlock Mesobe Earn, then tap check.</p>
-        <ul className="join-gate-list">
-          {status.data.channels.map((channel) => (
-            <li key={channel.username}>
-              <a className="task-start" href={channel.url} target="_blank" rel="noopener noreferrer">
-                Join @{channel.username}
-              </a>
-              {missing.includes(channel.username) && <span className="join-gate-missing">Not joined yet</span>}
-            </li>
-          ))}
-        </ul>
-        {message && <p className="join-gate-message" aria-live="polite">{message}</p>}
-        <button className="camp-submit" onClick={() => verify.mutate()} disabled={verify.isPending}>
-          {verify.isPending ? "Checking…" : "I joined, check again"}
-        </button>
-      </div>
-    </main>
+    <>
+      {children}
+      <Dialog open={open}>
+        <DialogPopup className="join-gate-card" backdropClassName="join-gate-backdrop" showClose={false}>
+          <span className="join-gate-icon"><IconLock size={26} /></span>
+          <DialogTitle>Join to continue</DialogTitle>
+          {status.isError ? (
+            <>
+              <DialogDescription>Could not check your channel membership. Please try again.</DialogDescription>
+              <button className="camp-submit" onClick={() => void status.refetch()} disabled={status.isFetching}>
+                {status.isFetching ? "Checking…" : "Try again"}
+              </button>
+            </>
+          ) : (
+            <>
+              <DialogDescription>Join the required channels to unlock Mesobe Earn, then verify your membership.</DialogDescription>
+              <ul className="join-gate-list">
+                {status.data?.channels.map((channel) => (
+                  <li key={channel.username}>
+                    <a
+                      className="task-start"
+                      href={channel.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(event) => {
+                        const webApp = window.Telegram?.WebApp;
+                        if (webApp?.openTelegramLink) {
+                          event.preventDefault();
+                          webApp.openTelegramLink(channel.url);
+                        }
+                      }}
+                    >
+                      Join @{channel.username}
+                    </a>
+                    {missing.includes(channel.username) && <span className="join-gate-missing">Not joined yet</span>}
+                  </li>
+                ))}
+              </ul>
+              {message && <p className="join-gate-message" aria-live="polite">{message}</p>}
+              <button className="camp-submit" onClick={() => verify.mutate()} disabled={verify.isPending}>
+                {verify.isPending ? "Checking…" : "Verify membership"}
+              </button>
+            </>
+          )}
+        </DialogPopup>
+      </Dialog>
+    </>
   );
 }

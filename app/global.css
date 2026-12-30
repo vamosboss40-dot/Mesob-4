@@ -477,8 +477,8 @@
 .camp-submit:active { transform: scale(.98); }
 .camp-submit:disabled { filter: grayscale(.4); opacity: .7; cursor: default; }
 
-.join-gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
-.join-gate-card { width: min(100%, 420px); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 20px; border: 1px solid #1f4a26; border-radius: 22px; background: radial-gradient(120% 90% at 100% 0%, #1d4a22 0%, #0c1f10 60%); box-shadow: 0 14px 34px #00000055; text-align: center; }
+.join-gate-backdrop { position: fixed; inset: 0; z-index: 1000; background: #000b07cc; }
+.join-gate-card { position: fixed; z-index: 1001; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(calc(100% - 32px), 420px); max-height: calc(100dvh - 32px); overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 20px; border: 1px solid #1f4a26; border-radius: 22px; background: radial-gradient(120% 90% at 100% 0%, #1d4a22 0%, #0c1f10 60%); box-shadow: 0 14px 34px #00000055; text-align: center; }
 .join-gate-card h2 { margin: 0; color: #f0f5ec; font-size: 22px; }
 .join-gate-card p { margin: 0; color: #a9bca5; font-size: 14px; line-height: 1.5; }
 .join-gate-icon { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; color: #b6f35a; background: #0a290d; border: 1px solid #2f5f36; }

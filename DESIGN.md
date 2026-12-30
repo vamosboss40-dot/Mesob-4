@@ -47,6 +47,10 @@ part of that build, not leave them as an empty template.
 - Shape language: Soft rounded cards, pill actions, and glowing circular icons.
 - Anti-references (defaults this app must not drift toward): Flat gray enterprise dashboards and stark, clinical finance interfaces.
 
+## Required channel access
+
+Use a focused, non-dismissible dialog over the current screen when required Telegram channel membership is missing. Keep the existing forest, lime, and gold styling; list the channel links before the verify action. Show checking and retry states in place, and let the dialog scroll on narrow or short screens. Membership is checked again on app entry; an unavailable check must offer retry instead of suggesting success. A full-screen replacement was rejected because it hides the user's destination; a dismissible notice was rejected because access is required.
+
 ## Agent-Native is structural, not visual
 
 This shell already meets the Agent-Native contract: data in SQL, actions as the
