@@ -397,6 +397,8 @@
 .earn-ad-tabs button.active { color: #142608; background: linear-gradient(110deg, #bcf451, #69d733); }
 .tads-panel { min-height: 100px; }
 .tads-widget-container { min-height: 100px; }
+.tads-error { margin-top: 12px !important; }
+.tads-retry { margin-top: 12px; }
 .adsgram-task .adsgram-task-button { min-width: 100px; display: flex; align-items: center; justify-content: center; }
 .ad-fallback { margin-top: 12px; text-align: center; color: #9aac96; font-size: 14px; }
 .ad-fallback p { margin: 0 0 10px; }

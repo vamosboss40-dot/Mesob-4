@@ -66,13 +66,16 @@ export default function EarnRoute() {
   const [playing, setPlaying] = useState<AdType | null>(null);
   const [adTab, setAdTab] = useState<"adsgram" | "tads">("adsgram");
   const [tadsMessage, setTadsMessage] = useState("");
+  const [tadsLoading, setTadsLoading] = useState(false);
+  const [tadsAttempt, setTadsAttempt] = useState(0);
   const [now, setNow] = useState(0);
   // A ref locks synchronously, so a double tap cannot pass before re-render.
   const isAdPlaying = useRef(false);
   const taskSession = useRef<Promise<string | null>>(Promise.resolve(null));
-  const { data: status, error, refetch } = useMesobeStatus();
-  const adsgramEnabled = status?.adProviders.adsgram ?? true;
-  const tadsEnabled = status?.adProviders.tads ?? true;
+  const statusQuery = useMesobeStatus();
+  const { data: status, error, refetch } = statusQuery;
+  const adsgramEnabled = status?.adProviders.adsgram === true;
+  const tadsEnabled = status?.adProviders.tads === true;
   const statusLoaded = status !== undefined;
 
   // Server time, so changing the phone clock does not skip a cooldown.
@@ -101,6 +104,7 @@ export default function EarnRoute() {
     if (adTab !== "tads" || !tadsEnabled || !statusLoaded) return;
     let mounted = true;
     let widget: TadsWidget | undefined;
+    setTadsLoading(true);
     setTadsMessage("Loading TADS ads…");
 
     async function loadTadsAd() {
@@ -111,11 +115,16 @@ export default function EarnRoute() {
         if (!mounted) return;
         await widget.showAd();
         if (mounted) setTadsMessage("");
-      } catch {
-        if (mounted)
+      } catch (failure) {
+        if (mounted) {
           setTadsMessage(
-            "TADS ads are unavailable right now. Please try again later.",
+            failure instanceof Error
+              ? `TADS could not load an ad: ${failure.message}`
+              : "TADS could not load an ad. Please try again.",
           );
+        }
+      } finally {
+        if (mounted) setTadsLoading(false);
       }
     }
 
@@ -124,7 +133,7 @@ export default function EarnRoute() {
       mounted = false;
       widget?.destroyAd();
     };
-  }, [adTab, statusLoaded, tadsEnabled]);
+  }, [adTab, statusLoaded, tadsAttempt, tadsEnabled]);
 
   useEffect(() => {
     if (!hasTimer) return;
@@ -306,7 +315,15 @@ export default function EarnRoute() {
             </div>
           )}
 
-          {adsgramEnabled && adTab === "adsgram" ? (
+          {statusQuery.isPending ? (
+            <p className="ad-unavailable" role="status">
+              Checking ad availability…
+            </p>
+          ) : statusQuery.isError ? (
+            <p className="ad-unavailable" role="alert">
+              Could not load ad settings: {statusQuery.error.message}
+            </p>
+          ) : adsgramEnabled && adTab === "adsgram" ? (
             <section
               id="earn-panel-adsgram"
               role="tabpanel"
@@ -409,9 +426,23 @@ export default function EarnRoute() {
                 className="tads-widget-container"
               />
               {tadsMessage && (
-                <p className="ad-unavailable" role="status">
+                <p
+                  className={
+                    tadsLoading ? "ad-unavailable" : "ad-unavailable tads-error"
+                  }
+                  role={tadsLoading ? "status" : "alert"}
+                >
                   {tadsMessage}
                 </p>
+              )}
+              {!tadsLoading && tadsMessage && (
+                <button
+                  className="watch-button tads-retry"
+                  type="button"
+                  onClick={() => setTadsAttempt((attempt) => attempt + 1)}
+                >
+                  Retry TADS ads
+                </button>
               )}
             </section>
           ) : (
